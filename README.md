@@ -19,7 +19,7 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 
 ## Placeholders to replace
 
-- **Brand name / logo**: "HT4U Analytics" and the inline SVG house mark in both HTML files. The mark is a stand-in drawn to match the HomeTeam4u logo; swap in the official logo file (per the Brand Style Guide 2026, don't recolor, crop, rotate or add effects to it).
+- **Brand name**: "HT4U Analytics" in both HTML files. Logo files are in `assets/` (`logo.png` full logo, `logo-mark.png` / `logo-mark-white.png` house symbol, `favicon.png`), made from the official HomeTeam4u logo. Per the Brand Style Guide 2026, don't recolor, crop, rotate or add effects to them.
 - **Brand styling**: colors, fonts and heading styles follow the HomeTeam4u Brand Style Guide 2026 (Montserrat, Monochromatic Blue palette). Tokens are in `:root` in `css/styles.css`.
 - **Customer logos, stats band, testimonials**: all placeholder copy in `index.html`.
 - **Pricing**: amounts are in `data-monthly` / `data-annual` attributes.

@@ -148,11 +148,7 @@ p { margin: 0 0 1em; color: var(--ink-2); }
 .nav { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 24px; }
 .logo { white-space: nowrap; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-900); }
 .logo:hover { text-decoration: none; }
-.logo__mark {
-  width: 34px; height: 34px; border-radius: 8px;
-  background: linear-gradient(135deg, var(--brand-600), var(--brand-800));
-  display: grid; place-items: center; color: #fff;
-}
+.logo__img { height: 40px; width: auto; }
 .nav__links { display: flex; align-items: center; gap: 28px; list-style: none; margin: 0; padding: 0; }
 .nav__links a { color: var(--ink-2); font-weight: 600; font-size: 0.92rem; }
 .nav__links a:hover, .nav__links a[aria-current="page"] { color: var(--brand-600); text-decoration: none; }
