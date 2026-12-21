@@ -4,11 +4,11 @@
 
 .dash { padding: 32px 0 80px; }
 .dash__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; }
-.dash__head h1 { font-size: 1.8rem; margin: 0; }
+.dash__head h1 { font-size: 1.7rem; margin: 0; }
 .dash__head p { margin: 4px 0 0; font-size: 0.95rem; }
 .demo-banner {
   background: var(--brand-100); color: var(--brand-800);
-  border: 1px solid #c6dbf6; border-radius: var(--radius);
+  border: 1px solid #b9d6ee; border-radius: var(--radius);
   padding: 10px 14px; font-size: 0.9rem; margin-bottom: 20px;
 }
 
@@ -26,7 +26,7 @@
 @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 .kpi__label { font-size: 0.78rem; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.05em; }
-.kpi__value { font-size: 1.7rem; font-weight: 800; margin: 4px 0 2px; color: var(--ink); }
+.kpi__value { font-size: 1.7rem; font-weight: 700; margin: 4px 0 2px; color: var(--brand-900); }
 .kpi__delta { font-size: 0.82rem; font-weight: 600; }
 .kpi__delta--up { color: var(--good-text); }
 .kpi__delta--down { color: var(--critical); }
@@ -39,7 +39,7 @@
 
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; min-width: 0; }
 .tile__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
-.tile__head h2 { font-size: 1.02rem; margin: 0; }
+.tile__head h2 { font-size: 0.95rem; margin: 0; color: var(--brand-600); letter-spacing: 0.04em; }
 .tile__head p { font-size: 0.84rem; margin: 2px 0 0; color: var(--ink-3); }
 
 /* Legend */
@@ -62,7 +62,7 @@
 
 .tooltip {
   position: absolute; pointer-events: none; z-index: 5;
-  background: var(--ink); color: #fff; border-radius: 8px;
+  background: var(--brand-900); color: #fff; border-radius: 8px;
   padding: 8px 10px; font-size: 0.8rem; line-height: 1.45;
   box-shadow: var(--shadow); white-space: nowrap;
   transform: translate(-50%, calc(-100% - 10px));
@@ -70,7 +70,7 @@
 }
 .tooltip.is-on { opacity: 1; }
 .tooltip strong { display: block; margin-bottom: 2px; }
-.tooltip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.tooltip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; box-shadow: 0 0 0 1px rgba(255,255,255,0.8); }
 
 /* Table view (accessibility) */
 .table-view { margin-top: 10px; font-size: 0.85rem; }
