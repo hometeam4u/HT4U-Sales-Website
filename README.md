@@ -11,7 +11,7 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 | File | What it is |
 |---|---|
 | `index.html` | Marketing homepage: hero, features, deep-dives, how it works, stats, solutions by role, testimonials, pricing, FAQ, contact form |
-| `dashboard.html` | Interactive demo dashboard: KPI tiles, monthly GCI vs. goal, lead-source chart, sortable agent leaderboard, pipeline, recent transactions, CSV export |
+| `dashboard.html` | Interactive demo dashboard in an app shell (collapsible sidebar, office switcher, period filter) with four tabs: **CEO** (goal-progress KPI cards, Goal/Gap countdown, pipeline snapshot, GCI actual vs. goal line chart), **Sales** (sortable agent leaderboard, recent transactions, CSV export), **Lead Gen** (closings by source) and **Financial** (pipeline, monthly GCI vs. goal) |
 | `css/styles.css` | Site-wide styles. Brand colors and fonts are tokens at the top in `:root` |
 | `css/dashboard.css` | Dashboard-only styles |
 | `js/main.js` | Mobile nav, tabs, pricing toggle, contact form validation |
@@ -24,4 +24,4 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 - **Customer logos, stats band, testimonials**: all placeholder copy in `index.html`.
 - **Pricing**: amounts are in `data-monthly` / `data-annual` attributes.
 - **Contact form**: validates in the browser only. Hook it up to a backend in `js/main.js` (see the `TODO`).
-- **Dashboard data**: replace `buildSampleData()` in `js/dashboard.js` with an API call that returns the same `agents` / `transactions` shapes (documented at the top of the file). `TODAY` is pinned to 2026-12-21 so the demo stays stable. Change it to `new Date()` when you use real data.
+- **Dashboard data**: replace `buildSampleData()` in `js/dashboard.js` with an API call that returns the same `agents` / `transactions` shapes (documented at the top of the file). `TODAY` is pinned to 2026-12-21 so the demo stays stable. Change it to `new Date()` when you use real data. Unit and volume goals are derived from each agent's GCI goal (`unitGoalFor`), and the Goal/Gap countdown assumes `LIST_TO_CLOSE_DAYS` (60) from taking a listing to closing it.
