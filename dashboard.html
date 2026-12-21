@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Demo Dashboard — HT4U Analytics</title>
+  <meta name="description" content="Interactive demo of HT4U Analytics: GCI, goal tracking, agent leaderboard, lead source ROI and pipeline for a sample real estate team." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231b64be'/><path d='M8 22V14l8-6 8 6v8h-5v-5h-6v5z' fill='white'/></svg>" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="nav container" aria-label="Primary">
+      <a href="index.html" class="logo">
+        <span class="logo__mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l9-7 9 7v10"/><path d="M8 20v-6M12 20v-9M16 20v-4"/></svg>
+        </span>
+        HT4U Analytics
+      </a>
+      <ul class="nav__links" id="nav-links">
+        <li><a href="index.html#features">Platform</a></li>
+        <li><a href="index.html#solutions">Solutions</a></li>
+        <li><a href="dashboard.html" aria-current="page">Live Demo</a></li>
+        <li><a href="index.html#pricing">Pricing</a></li>
+        <li><a href="index.html#faq">FAQ</a></li>
+      </ul>
+      <div class="nav__actions">
+        <a href="#" class="btn btn--ghost btn--sm">Log in</a>
+        <a href="index.html#contact" class="btn btn--primary btn--sm">Book a demo</a>
+        <button class="nav__toggle" aria-controls="nav-links" aria-expanded="false" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main" class="dash">
+    <div class="container">
+      <div class="demo-banner">
+        <strong>Demo mode:</strong> every number below is generated sample data for a fictional three-office team. Change the filters to explore.
+      </div>
+
+      <div class="dash__head">
+        <div>
+          <h1>Team Performance</h1>
+          <p id="dash-subtitle">All offices · Year to date</p>
+        </div>
+        <div class="filters" role="group" aria-label="Dashboard filters">
+          <div class="field">
+            <label for="f-period">Period</label>
+            <select id="f-period">
+              <option value="ytd">Year to date</option>
+              <option value="qtd">Quarter to date</option>
+              <option value="l90">Last 90 days</option>
+              <option value="l30">Last 30 days</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-office">Office</label>
+            <select id="f-office">
+              <option value="all">All offices</option>
+              <option value="Downtown">Downtown</option>
+              <option value="Northside">Northside</option>
+              <option value="Lakeshore">Lakeshore</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI tiles -->
+      <section class="kpis" id="kpis" aria-label="Key metrics"></section>
+
+      <!-- Monthly GCI + Lead sources -->
+      <div class="dash-grid">
+        <section class="tile" aria-labelledby="h-gci">
+          <div class="tile__head">
+            <div>
+              <h2 id="h-gci">Monthly GCI vs. goal</h2>
+              <p id="gci-sub">Closed gross commission income by month, this year</p>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span class="legend__item"><span class="legend__swatch" style="background:var(--series-1)"></span>GCI</span>
+              <span class="legend__item"><span class="legend__line"></span>Goal</span>
+            </div>
+          </div>
+          <div class="chart" id="chart-gci"></div>
+          <details class="table-view"><summary>View as table</summary><div class="table-scroll" id="table-gci"></div></details>
+        </section>
+
+        <section class="tile" aria-labelledby="h-src">
+          <div class="tile__head">
+            <div>
+              <h2 id="h-src">Closings by lead source</h2>
+              <p>Closed transactions in period</p>
+            </div>
+          </div>
+          <div class="chart" id="chart-src"></div>
+          <details class="table-view"><summary>View as table</summary><div class="table-scroll" id="table-src"></div></details>
+        </section>
+      </div>
+
+      <!-- Leaderboard + Pipeline -->
+      <div class="dash-grid">
+        <section class="tile" aria-labelledby="h-lb">
+          <div class="tile__head">
+            <div>
+              <h2 id="h-lb">Agent leaderboard</h2>
+              <p>Pace to annual GCI goal. Click a column header to sort.</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="leaderboard">
+              <thead>
+                <tr>
+                  <th scope="col" data-key="name"><button>Agent</button></th>
+                  <th scope="col" data-key="office"><button>Office</button></th>
+                  <th scope="col" class="num" data-key="units"><button>Units</button></th>
+                  <th scope="col" class="num" data-key="volume"><button>Volume</button></th>
+                  <th scope="col" class="num" data-key="gci" aria-sort="descending"><button>GCI</button></th>
+                  <th scope="col" data-key="pace"><button>Goal pace</button></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="tile" aria-labelledby="h-pipe">
+          <div class="tile__head">
+            <div>
+              <h2 id="h-pipe">Pipeline</h2>
+              <p>Open deals today, with projected GCI</p>
+            </div>
+          </div>
+          <table class="data-table" id="pipeline">
+            <thead><tr><th scope="col">Stage</th><th scope="col" class="num">Deals</th><th scope="col" class="num">Volume</th><th scope="col" class="num">Proj. GCI</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- Recent transactions -->
+      <section class="tile" aria-labelledby="h-tx">
+        <div class="tile__head">
+          <div>
+            <h2 id="h-tx">Recent transactions</h2>
+            <p>Latest 10 in the selected period and office</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" id="export-csv">Export CSV</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="transactions">
+            <thead>
+              <tr>
+                <th scope="col">Date</th><th scope="col">Property</th><th scope="col">Agent</th>
+                <th scope="col">Side</th><th scope="col">Source</th><th scope="col">Office</th>
+                <th scope="col" class="num">Price</th><th scope="col" class="num">GCI</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer__bottom" style="margin-top:0;border-top:0;padding-top:0">
+      <span>© <span id="year">2026</span> HT4U Analytics. Demo data only.</span>
+      <span><a href="index.html">Back to home</a></span>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

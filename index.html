@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HT4U Analytics — Business Intelligence for Real Estate Teams</title>
+  <meta name="description" content="Dashboards, goal tracking, agent performance and pipeline analytics for real estate teams and brokerages. See your whole business in one place." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231b64be'/><path d='M8 22V14l8-6 8 6v8h-5v-5h-6v5z' fill='white'/></svg>" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ================= Header ================= -->
+  <header class="site-header">
+    <nav class="nav container" aria-label="Primary">
+      <a href="index.html" class="logo">
+        <span class="logo__mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l9-7 9 7v10"/><path d="M8 20v-6M12 20v-9M16 20v-4"/></svg>
+        </span>
+        HT4U Analytics
+      </a>
+      <ul class="nav__links" id="nav-links">
+        <li><a href="#features">Platform</a></li>
+        <li><a href="#solutions">Solutions</a></li>
+        <li><a href="dashboard.html">Live Demo</a></li>
+        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+      <div class="nav__actions">
+        <a href="#" class="btn btn--ghost btn--sm">Log in</a>
+        <a href="#contact" class="btn btn--primary btn--sm">Book a demo</a>
+        <button class="nav__toggle" aria-controls="nav-links" aria-expanded="false" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- ================= Hero ================= -->
+    <section class="hero">
+      <div class="container hero__grid">
+        <div>
+          <span class="eyebrow">Business intelligence for real estate</span>
+          <h1>Know your numbers. Grow your team.</h1>
+          <p class="hero__lead">
+            HT4U Analytics brings your CRM, transactions, leads and financials into one set of
+            live dashboards, so team leaders and brokers can track goals, coach agents, and see
+            what's making them money.
+          </p>
+          <div class="hero__cta">
+            <a href="#contact" class="btn btn--primary">Book a demo</a>
+            <a href="dashboard.html" class="btn btn--ghost">Explore the live dashboard →</a>
+          </div>
+          <div class="hero__note">
+            <span>No long-term contract</span>
+            <span>Onboarding included</span>
+            <span>Live in days, not months</span>
+          </div>
+        </div>
+
+        <!-- Product mockup (decorative — the real interactive charts live on dashboard.html) -->
+        <div class="mock" aria-hidden="true">
+          <div class="mock__bar"><i></i><i></i><i></i><span>Team Dashboard · Year to date</span></div>
+          <div class="mock__body">
+            <div class="mock__kpis">
+              <div class="mock__kpi"><small>GCI</small><strong>$2.84M</strong> <em>▲ 12%</em></div>
+              <div class="mock__kpi"><small>Closed units</small><strong>312</strong> <em>▲ 8%</em></div>
+              <div class="mock__kpi"><small>Pending</small><strong>47</strong> <em>▲ 5</em></div>
+            </div>
+            <div class="mock__chart">
+              <small>Monthly GCI vs. goal</small>
+              <svg viewBox="0 0 400 140" width="100%" height="140">
+                <g stroke="#e7e7e7" stroke-width="1">
+                  <line x1="0" y1="20" x2="400" y2="20"/><line x1="0" y1="60" x2="400" y2="60"/><line x1="0" y1="100" x2="400" y2="100"/>
+                </g>
+                <line x1="0" y1="130" x2="400" y2="130" stroke="#c2c2c2"/>
+                <g fill="#257de0">
+                  <rect x="10"  y="78" width="20" height="52" rx="4"/><rect x="43"  y="70" width="20" height="60" rx="4"/>
+                  <rect x="76"  y="58" width="20" height="72" rx="4"/><rect x="109" y="52" width="20" height="78" rx="4"/>
+                  <rect x="142" y="40" width="20" height="90" rx="4"/><rect x="175" y="34" width="20" height="96" rx="4"/>
+                  <rect x="208" y="44" width="20" height="86" rx="4"/><rect x="241" y="38" width="20" height="92" rx="4"/>
+                  <rect x="274" y="48" width="20" height="82" rx="4"/><rect x="307" y="56" width="20" height="74" rx="4"/>
+                  <rect x="340" y="66" width="20" height="64" rx="4"/><rect x="373" y="72" width="20" height="58" rx="4"/>
+                </g>
+                <polyline points="20,70 53,66 86,58 119,52 152,48 185,46 218,46 251,48 284,52 317,58 350,64 383,70" fill="none" stroke="#f47230" stroke-width="2" stroke-dasharray="5 4"/>
+              </svg>
+            </div>
+            <div class="mock__chart">
+              <small>Top producers</small>
+              <table class="mini-table">
+                <tr><td>A. Morgan</td><td><div class="bar-cell"><div class="track"><div class="fill" style="width:92%"></div></div>$412K</div></td></tr>
+                <tr><td>J. Patel</td><td><div class="bar-cell"><div class="track"><div class="fill" style="width:78%"></div></div>$348K</div></td></tr>
+                <tr><td>R. Diaz</td><td><div class="bar-cell"><div class="track"><div class="fill" style="width:64%"></div></div>$286K</div></td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Logo strip (placeholder customer names) ================= -->
+    <section class="logos" aria-label="Customers">
+      <div class="container">
+        <p>Trusted by growing teams and brokerages across North America</p>
+        <div class="logos__row">
+          <span>NORTHSTAR REALTY</span><span>Summit Group</span><span>BLUE OAK HOMES</span>
+          <span>Harbor &amp; Main</span><span>KEYSTONE TEAM</span><span>Ridgeline RE</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Feature grid ================= -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">The platform</span>
+          <h2>Every number that runs your business, in one place</h2>
+          <p>Stop exporting spreadsheets from five different systems. Connect your tools once and get accurate, always-current reporting for your whole organization.</p>
+        </div>
+
+        <div class="grid grid--3">
+          <article class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div>
+            <h3>Executive Dashboards</h3>
+            <p>Track GCI, volume, units, conversion and profitability year to date, month over month, and against last year.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div>
+            <h3>Goal Setting &amp; Tracking</h3>
+            <p>Set annual goals for the team and each agent, then break them into the monthly activities needed to hit them.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.7"/></svg></div>
+            <h3>Agent Performance</h3>
+            <p>Leaderboards, scorecards and side-by-side comparisons for coaching, accountability and recognition.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg></div>
+            <h3>Pipeline &amp; Transactions</h3>
+            <p>Every active listing, pending deal and closing in one view, with projected income and expected close dates.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+            <h3>Lead Source ROI</h3>
+            <p>See which sources really close, what each closing costs you, and where to put next quarter's marketing money.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/></svg></div>
+            <h3>Financials &amp; Profitability</h3>
+            <p>Company dollar, agent splits, expenses and net profit by month, so you know your margins as well as your revenue.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Feature deep-dives ================= -->
+    <section class="section section--alt">
+      <div class="container">
+        <div class="split">
+          <div>
+            <span class="eyebrow">Accountability</span>
+            <h2>Coach on data, not on gut feel</h2>
+            <p>Give every agent a personal scorecard that shows where they stand against their goal and what they need to do this week to stay on pace.</p>
+            <ul class="checklist">
+              <li>Individual and team leaderboards that update automatically</li>
+              <li>Pace-to-goal tracking for GCI, units and volume</li>
+              <li>Activity metrics: appointments, agreements signed, offers written</li>
+              <li>Conversion ratios at every stage of the funnel</li>
+            </ul>
+          </div>
+          <div class="split__media panel">
+            <table class="mini-table">
+              <caption class="visually-hidden">Sample agent scorecard</caption>
+              <thead><tr><th scope="col">Agent</th><th scope="col">Goal progress</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                <tr><td>Avery Morgan</td><td><div class="bar-cell"><div class="track"><div class="fill" style="width:96%"></div></div>96%</div></td><td style="color:var(--good-text)">● On pace</td></tr>
+                <tr><td>Jordan Patel</td><td><div class="bar-cell"><div class="track"><div class="fill" style="width:88%"></div></div>88%</div></td><td style="color:var(--good-text)">● On pace</td></tr>
+                <tr><td>Riley Diaz</td><td><div class="bar-cell"><div class="track"><div class="fill" style="width:71%"></div></div>71%</div></td><td style="color:#9a6b00">▲ Watch</td></tr>
+                <tr><td>Casey Brooks</td><td><div class="bar-cell"><div class="track"><div class="fill" style="width:54%"></div></div>54%</div></td><td style="color:var(--critical)">■ Behind</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="split split--reverse">
+          <div>
+            <span class="eyebrow">Forecasting</span>
+            <h2>See next quarter before it happens</h2>
+            <p>Your pending deals and active listings turn into a forward-looking income forecast, so you can plan hiring, spending and cash flow with confidence.</p>
+            <ul class="checklist">
+              <li>Projected GCI by expected close month</li>
+              <li>Fall-through tracking and historical close rates</li>
+              <li>Days-on-market and list-to-sale price trends</li>
+              <li>Alerts when a deal stalls or a closing date slips</li>
+            </ul>
+          </div>
+          <div class="split__media panel">
+            <table class="mini-table">
+              <caption class="visually-hidden">Sample pipeline forecast</caption>
+              <thead><tr><th scope="col">Stage</th><th scope="col">Deals</th><th scope="col">Projected GCI</th></tr></thead>
+              <tbody>
+                <tr><td>Active listings</td><td>38</td><td>$612,400</td></tr>
+                <tr><td>Under contract</td><td>29</td><td>$468,900</td></tr>
+                <tr><td>Clear to close</td><td>18</td><td>$301,200</td></tr>
+                <tr><td><strong>Total pipeline</strong></td><td><strong>85</strong></td><td><strong>$1,382,500</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= How it works ================= -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">How it works</span>
+          <h2>Up and running in three steps</h2>
+        </div>
+        <div class="grid grid--3 steps">
+          <div class="step">
+            <div class="step__num">1</div>
+            <h3>Connect your systems</h3>
+            <p>Link your CRM, transaction management, lead sources and accounting software. We handle the mapping and the cleanup.</p>
+          </div>
+          <div class="step">
+            <div class="step__num">2</div>
+            <h3>Set your goals</h3>
+            <p>Enter annual targets for the team and each agent. We break them into monthly milestones and the activity needed to hit them.</p>
+          </div>
+          <div class="step">
+            <div class="step__num">3</div>
+            <h3>Track, coach &amp; grow</h3>
+            <p>Use live dashboards in team meetings and one-on-ones, and get a weekly summary in your inbox.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Stats band (placeholder figures) ================= -->
+    <section class="section section--dark">
+      <div class="container">
+        <div class="stats">
+          <div><strong>500+</strong><span>Teams &amp; brokerages</span></div>
+          <div><strong>25K+</strong><span>Agents tracked</span></div>
+          <div><strong>$40B+</strong><span>Sales volume analyzed</span></div>
+          <div><strong>20+</strong><span>Integrations</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Solutions by role ================= -->
+    <section class="section section--alt" id="solutions">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Solutions</span>
+          <h2>Built for everyone on your team</h2>
+        </div>
+
+        <div class="tabs" data-tabs>
+          <div class="tabs__list" role="tablist" aria-label="Solutions by role">
+            <button class="tabs__btn" role="tab" aria-selected="true" aria-controls="tab-leaders" id="tab-btn-leaders">Team Leaders</button>
+            <button class="tabs__btn" role="tab" aria-selected="false" aria-controls="tab-brokers" id="tab-btn-brokers" tabindex="-1">Brokers &amp; Owners</button>
+            <button class="tabs__btn" role="tab" aria-selected="false" aria-controls="tab-agents" id="tab-btn-agents" tabindex="-1">Agents</button>
+            <button class="tabs__btn" role="tab" aria-selected="false" aria-controls="tab-ops" id="tab-btn-ops" tabindex="-1">Operations</button>
+          </div>
+
+          <div class="tabs__panel" role="tabpanel" id="tab-leaders" aria-labelledby="tab-btn-leaders">
+            <div class="grid grid--3">
+              <div class="card"><h3>Run better team meetings</h3><p>Put the leaderboard and pace-to-goal on the screen and let the numbers start the conversation.</p></div>
+              <div class="card"><h3>Spot who needs help</h3><p>See which agents are falling behind before the quarter is over, not after.</p></div>
+              <div class="card"><h3>Recruit with proof</h3><p>Show recruits what agents on your team really produce and earn.</p></div>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="tab-brokers" aria-labelledby="tab-btn-brokers" hidden>
+            <div class="grid grid--3">
+              <div class="card"><h3>Multi-office rollups</h3><p>Compare offices, teams and regions on one screen, with drill-down to individual transactions.</p></div>
+              <div class="card"><h3>Profitability by agent</h3><p>Know your company dollar and true margin for every agent and every office.</p></div>
+              <div class="card"><h3>Retention signals</h3><p>Catch drops in production and engagement early, before an agent walks out the door.</p></div>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="tab-agents" aria-labelledby="tab-btn-agents" hidden>
+            <div class="grid grid--3">
+              <div class="card"><h3>Personal scorecard</h3><p>Your goal, your pace and your pipeline, on desktop or phone.</p></div>
+              <div class="card"><h3>Know your conversion</h3><p>Learn how many appointments it takes to get a closing, and plan your week around it.</p></div>
+              <div class="card"><h3>Income projection</h3><p>See what's coming in from your pending deals, by month.</p></div>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="tab-ops" aria-labelledby="tab-btn-ops" hidden>
+            <div class="grid grid--3">
+              <div class="card"><h3>One source of truth</h3><p>Stop reconciling spreadsheets. Data syncs automatically from the systems you already use.</p></div>
+              <div class="card"><h3>Data quality checks</h3><p>Flags for missing close dates, mismatched commissions and duplicate records.</p></div>
+              <div class="card"><h3>Scheduled reports</h3><p>Automatic weekly and monthly reports emailed to leadership and agents.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Testimonials (placeholder) ================= -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Customer stories</span>
+          <h2>Teams that run on their numbers</h2>
+        </div>
+        <div class="grid grid--3">
+          <figure class="card quote">
+            <blockquote>"We used to spend the first week of every month building reports. Now they're ready before our Monday meeting, and our agents check their own numbers."</blockquote>
+            <figcaption class="quote__who"><span class="avatar">TL</span><div><strong>Team Leader</strong><span>40-agent team</span></div></figcaption>
+          </figure>
+          <figure class="card quote">
+            <blockquote>"Seeing real ROI by lead source changed how we spend on marketing. We cut two sources and doubled down on the one that was actually closing."</blockquote>
+            <figcaption class="quote__who"><span class="avatar">BO</span><div><strong>Broker / Owner</strong><span>3-office brokerage</span></div></figcaption>
+          </figure>
+          <figure class="card quote">
+            <blockquote>"My one-on-ones are completely different. We start with the scorecard, agree on the gap, and plan the week around closing it."</blockquote>
+            <figcaption class="quote__who"><span class="avatar">SM</span><div><strong>Sales Manager</strong><span>Regional team</span></div></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Pricing ================= -->
+    <section class="section section--alt" id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Pricing</span>
+          <h2>Plans that grow with your team</h2>
+          <p>Every plan includes onboarding, integrations and support.</p>
+        </div>
+
+        <div class="billing-toggle">
+          <span>Monthly</span>
+          <button class="switch" role="switch" aria-checked="false" aria-label="Bill annually" id="billing-switch"></button>
+          <span>Annual <span class="save-badge">Save 15%</span></span>
+        </div>
+
+        <div class="grid grid--3">
+          <article class="card price-card">
+            <h3>Starter</h3>
+            <p>For small teams getting serious about their numbers.</p>
+            <div class="price"><span data-monthly="299" data-annual="254">$299</span><small>/mo</small></div>
+            <p><small>Up to 10 agents</small></p>
+            <ul>
+              <li>Core dashboards</li>
+              <li>Team &amp; agent goal tracking</li>
+              <li>CRM + transaction integrations</li>
+              <li>Email support</li>
+            </ul>
+            <a href="#contact" class="btn btn--ghost btn--block">Get started</a>
+          </article>
+          <article class="card price-card price-card--featured">
+            <span class="price-card__badge">Most popular</span>
+            <h3>Growth</h3>
+            <p>For growing teams that coach and recruit on data.</p>
+            <div class="price"><span data-monthly="599" data-annual="509">$599</span><small>/mo</small></div>
+            <p><small>Up to 40 agents</small></p>
+            <ul>
+              <li>Everything in Starter</li>
+              <li>Lead source ROI &amp; financials</li>
+              <li>Pipeline forecasting</li>
+              <li>Scheduled reports</li>
+              <li>Dedicated success manager</li>
+            </ul>
+            <a href="#contact" class="btn btn--primary btn--block">Book a demo</a>
+          </article>
+          <article class="card price-card">
+            <h3>Enterprise</h3>
+            <p>For brokerages and multi-office organizations.</p>
+            <div class="price">Custom</div>
+            <p><small>Unlimited agents &amp; offices</small></p>
+            <ul>
+              <li>Everything in Growth</li>
+              <li>Multi-office rollups</li>
+              <li>Custom metrics &amp; reports</li>
+              <li>SSO &amp; advanced permissions</li>
+              <li>Priority support</li>
+            </ul>
+            <a href="#contact" class="btn btn--ghost btn--block">Contact sales</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= FAQ ================= -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">FAQ</span>
+          <h2>Frequently asked questions</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Which systems do you integrate with?</summary>
+            <p>We connect to the major real estate CRMs, transaction management platforms, lead providers and accounting tools. If you track it in a spreadsheet, we can import that too.</p>
+          </details>
+          <details>
+            <summary>How long does onboarding take?</summary>
+            <p>Most teams are live within one to two weeks. Your onboarding specialist handles data mapping, goal setup and training for leadership.</p>
+          </details>
+          <details>
+            <summary>Can agents see their own data?</summary>
+            <p>Yes. Agents get a personal scorecard, and you decide what they can see, from their own numbers only to full team leaderboards.</p>
+          </details>
+          <details>
+            <summary>Is my data secure?</summary>
+            <p>Data is encrypted in transit and at rest, access is role-based, and you can export or delete your data at any time.</p>
+          </details>
+          <details>
+            <summary>Do you require a long-term contract?</summary>
+            <p>No. Plans are month to month, with a discount for paying annually.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CTA / Contact ================= -->
+    <section class="section section--alt" id="contact">
+      <div class="container">
+        <div class="cta">
+          <div>
+            <h2>See your business clearly</h2>
+            <p>Book a 30-minute walkthrough. We'll show you the platform with sample data from a team like yours and answer your questions.</p>
+            <a href="dashboard.html" class="btn btn--outline-light">Or try the live demo →</a>
+          </div>
+          <form class="form" id="contact-form" novalidate>
+            <div class="form__row">
+              <div class="field"><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required /></div>
+              <div class="field"><label for="f-email">Work email</label><input id="f-email" name="email" type="email" autocomplete="email" required /></div>
+            </div>
+            <div class="form__row">
+              <div class="field"><label for="f-company">Team / brokerage</label><input id="f-company" name="company" autocomplete="organization" /></div>
+              <div class="field">
+                <label for="f-size">Number of agents</label>
+                <select id="f-size" name="size">
+                  <option>1–10</option><option>11–40</option><option>41–100</option><option>100+</option>
+                </select>
+              </div>
+            </div>
+            <div class="field"><label for="f-msg">What would you like to track?</label><textarea id="f-msg" name="message" rows="3"></textarea></div>
+            <button type="submit" class="btn btn--primary btn--block">Request a demo</button>
+            <p class="form__msg" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= Footer ================= -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__grid">
+        <div>
+          <a href="index.html" class="logo"><span class="logo__mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l9-7 9 7v10"/><path d="M8 20v-6M12 20v-9M16 20v-4"/></svg>
+          </span>HT4U Analytics</a>
+          <p>Business intelligence and performance tracking for real estate teams and brokerages.</p>
+        </div>
+        <div>
+          <h4>Platform</h4>
+          <ul>
+            <li><a href="#features">Dashboards</a></li>
+            <li><a href="#features">Goal tracking</a></li>
+            <li><a href="#features">Lead source ROI</a></li>
+            <li><a href="dashboard.html">Live demo</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Company</h4>
+          <ul>
+            <li><a href="#">About</a></li>
+            <li><a href="#">Careers</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Resources</h4>
+          <ul>
+            <li><a href="#">Blog</a></li>
+            <li><a href="#">Help center</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <span>© <span id="year">2026</span> HT4U Analytics. All rights reserved.</span>
+        <span><a href="#">Privacy</a> · <a href="#">Terms</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
