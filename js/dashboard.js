@@ -1,4 +1,4 @@
-// HT4U Analytics — demo dashboard
+// HomeTeam4u — demo dashboard
 // Everything here runs on generated sample data. To wire it to real data, replace
 // `buildSampleData()` with a fetch from your API returning the same shapes:
 //   agents:       [{ name, office, goal }]
