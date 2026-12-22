@@ -153,6 +153,7 @@ p { margin: 0 0 1em; color: var(--ink-2); }
 .nav__links a { color: var(--ink-2); font-weight: 600; font-size: 0.92rem; }
 .nav__links a:hover, .nav__links a[aria-current="page"] { color: var(--brand-600); text-decoration: none; }
 .nav__actions { display: flex; align-items: center; gap: 12px; }
+.nav__login { display: none; } /* phone menu only; desktop uses the header button */
 .nav__toggle {
   display: none; background: none; border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm); padding: 8px; cursor: pointer;
@@ -161,6 +162,7 @@ p { margin: 0 0 1em; color: var(--ink-2); }
 @media (max-width: 900px) {
   .nav__toggle { display: inline-flex; }
   .nav__links, .nav__actions .btn--ghost { display: none; }
+  .nav.is-open .nav__login { display: list-item; }
   .nav.is-open .nav__links {
     display: flex; flex-direction: column; align-items: flex-start;
     position: absolute; top: 68px; left: 0; right: 0;
