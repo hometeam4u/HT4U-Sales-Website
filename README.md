@@ -36,16 +36,19 @@ Real numbers live here, not in `dashboard.html` (which stays a public demo on sa
 - Sign in with the **team** password to view, or the **admin** password to also upload and delete reports.
 - Admins export a report from clarityNOW (Excel or CSV) and upload it under **Manage data**. Uploading a report with the same name replaces it, which is how the numbers are refreshed. The file type is detected from its contents, so an export with the wrong extension still works.
 - The page shows whatever columns the report has: totals, a leaderboard and a sortable, searchable table with CSV export.
-- **Data is stored in a Redis database on Vercel, never in this repo.** The repo is public: do not commit exports. `.gitignore` blocks `.xlsx`, `.xls` and `.csv` files as a safety net.
+- **Data is stored in a private Supabase table, never in this repo.** The repo is public: do not commit exports. `.gitignore` blocks `.xlsx`, `.xls` and `.csv` files as a safety net.
 
-### One-time setup in Vercel
+### One-time setup (Supabase + Vercel)
 
-1. **Storage**: project → **Storage** → **Create Database** → **Upstash for Redis** (free tier is fine) → connect it to this project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
-2. **Environment variables**: project → **Settings** → **Environment Variables**, add for Production and Preview:
+1. **Supabase table**: in Supabase, open **SQL Editor** → **New query**, paste all of [`supabase/setup.sql`](supabase/setup.sql) and click **Run**. It creates the `ht4u_kv` table with Row Level Security on and no policies, so Supabase's public (anon) key can't read it.
+2. **Connect Supabase to Vercel**: either add the Supabase integration (Vercel project → **Storage** or **Integrations** → Supabase), which sets the variables for you, or add them by hand from Supabase → **Project Settings** → **API**:
+   - `SUPABASE_URL`: the project URL, e.g. `https://abcd1234.supabase.co`
+   - `SUPABASE_SERVICE_ROLE_KEY`: the **service_role** / secret key. Never put it in the site's code or the repo; it only belongs in Vercel's environment variables.
+3. **Passwords**: project → **Settings** → **Environment Variables**, add for Production and Preview:
    - `TEAM_PASSWORD`: shared with the team, view only
    - `ADMIN_PASSWORD`: for whoever uploads reports
    - `SESSION_SECRET`: a long random string (at least 32 characters), e.g. from `openssl rand -base64 48`
-3. **Redeploy** so the functions pick up the new variables.
+4. **Redeploy** so the functions pick up the new variables.
 
 Changing a password doesn't sign people out; changing `SESSION_SECRET` signs everyone out.
 
@@ -55,4 +58,4 @@ Changing a password doesn't sign people out; changing `SESSION_SECRET` signs eve
 node scripts/dev-server.js   # then visit http://localhost:3000/team.html
 ```
 
-Uses a local file in `.local-data/` (ignored by Git) instead of Redis. Passwords default to `team-local` / `admin-local`.
+Uses a local file in `.local-data/` (ignored by Git) instead of Supabase (unless `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set in your shell). Passwords default to `team-local` / `admin-local`.
