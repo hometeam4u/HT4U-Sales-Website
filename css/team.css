@@ -100,3 +100,24 @@
 #lb-card .card__head { flex-wrap: wrap; }
 #lb-card .period { margin-left: 0; max-width: 100%; }
 #lb-card .period select { max-width: 100%; text-overflow: ellipsis; }
+
+/* ---------- Transaction dashboards ---------- */
+.filters { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; }
+.filters .period { margin-left: 0; }
+.filters select { max-width: 220px; text-overflow: ellipsis; }
+.countdown__text small { display: block; font-size: 0.78rem; margin-top: 2px; }
+#d-leaderboard .progress { min-width: 140px; }
+@media (max-width: 640px) {
+  .filters { margin-left: 0; width: 100%; }
+  .filters .period { flex: 1; }
+  .filters select { max-width: 100%; width: 100%; }
+}
+/* Wider right column where the table has many columns */
+.grid--table-right { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+@media (max-width: 1100px) { .grid--table-right { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .badge-private { display: none; }
+  .topbar { gap: 8px; }
+  .switcher { min-width: 0; flex: 1; }
+  .switcher select { max-width: 100%; min-width: 0; width: 100%; text-overflow: ellipsis; }
+}

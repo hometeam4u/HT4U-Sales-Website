@@ -36,6 +36,9 @@ Real numbers live here, not in `dashboard.html` (which stays a public demo on sa
 - Sign in with the **team** password to view, or the **admin** password to also upload and delete reports.
 - Admins export a report from clarityNOW (Excel or CSV) and upload it under **Manage data**. Uploading a report with the same name replaces it, which is how the numbers are refreshed. The file type is detected from its contents, so an export with the wrong extension still works.
 - The page shows whatever columns the report has: totals, a leaderboard and a sortable, searchable table with CSV export.
+- **Transaction reports** (one row per deal, like clarityNOW's Transactions export, recognised by its Primary Agent / Close Date / Sale Price columns) get the same views as the public demo: **CEO** (goal progress, Goal / Gap countdown, pipeline, monthly GCI chart), **Sales** (agent leaderboard, recent closings), **Lead Gen** (lead sources, mortgage and title companies) and **Financial** (gross profit, fees, pending pipeline, monthly results), with agent and period filters. Code: `js/team-deals.js`.
+- **Team goals** (annual GCI, units, volume) are set by an admin under **Manage data** and stored in Supabase (`/api/goals`), because the export has no goals. Pending GCI is estimated from the team's average commission rate until clarityNOW records it.
+- Client email and phone columns are never shown or exported.
 - **Data is stored in a private Supabase table, never in this repo.** The repo is public: do not commit exports. `.gitignore` blocks `.xlsx`, `.xls` and `.csv` files as a safety net.
 
 ### One-time setup (Supabase + Vercel)
