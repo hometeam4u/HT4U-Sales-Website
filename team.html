@@ -44,6 +44,7 @@
       <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></symbol>
+      <symbol id="i-handshake" viewBox="0 0 24 24"><path d="M11 17l2 2a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4L13 7"/><path d="M3 13l4-4 3 3"/><path d="M7 9l4-4 4 1 6 6"/><path d="M3 13l5 5"/></symbol>
       <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
     </defs>
   </svg>
@@ -75,7 +76,13 @@
       <nav class="sidebar__nav">
         <p class="sidebar__heading"><span class="sidebar__label">Team dashboard</span></p>
         <ul>
-          <li><a href="#overview" data-tab="overview" class="is-active" title="Overview"><svg class="ico"><use href="#i-gauge"/></svg><span class="sidebar__label">Overview</span></a></li>
+          <li data-mode="generic"><a href="#overview" data-tab="overview" class="is-active" title="Overview"><svg class="ico"><use href="#i-gauge"/></svg><span class="sidebar__label">Overview</span></a></li>
+          <li data-mode="deals" hidden><a href="#ceo" data-tab="ceo" title="Dashboards"><svg class="ico"><use href="#i-gauge"/></svg><span class="sidebar__label">Dashboards</span></a></li>
+          <li data-mode="deals" hidden><a href="#ceo" data-tab="ceo" data-target="d-goal-gap" title="Goal / Gap"><svg class="ico"><use href="#i-target"/></svg><span class="sidebar__label">Goal / Gap</span></a></li>
+          <li data-mode="deals" hidden><a href="#sales" data-tab="sales" title="Team"><svg class="ico"><use href="#i-users"/></svg><span class="sidebar__label">Team</span></a></li>
+          <li data-mode="deals" hidden><a href="#lead" data-tab="lead" title="Lead Generation"><svg class="ico"><use href="#i-megaphone"/></svg><span class="sidebar__label">Lead Generation</span></a></li>
+          <li data-mode="deals" hidden><a href="#sales" data-tab="sales" data-target="h-d-tx" title="Transactions"><svg class="ico"><use href="#i-dollar"/></svg><span class="sidebar__label">Transactions</span></a></li>
+          <li data-mode="deals" hidden><a href="#financial" data-tab="financial" title="Financials"><svg class="ico"><use href="#i-banknote"/></svg><span class="sidebar__label">Financials</span></a></li>
           <li><a href="#table" data-tab="table" title="All rows"><svg class="ico"><use href="#i-list"/></svg><span class="sidebar__label">All rows</span></a></li>
           <li data-admin hidden><a href="#manage" data-tab="manage" title="Manage data"><svg class="ico"><use href="#i-upload"/></svg><span class="sidebar__label">Manage data</span></a></li>
         </ul>
@@ -115,9 +122,31 @@
       <div class="subbar">
         <div class="subbar__title"><svg class="ico"><use href="#i-gauge"/></svg><span>Team Dashboard</span></div>
         <div class="tabs" role="tablist" aria-label="Views">
-          <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" data-tab="overview"><svg class="ico"><use href="#i-gauge"/></svg>Overview</button>
+          <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" data-tab="overview" data-mode="generic"><svg class="ico"><use href="#i-gauge"/></svg>Overview</button>
+          <button role="tab" id="tab-ceo" aria-controls="panel-ceo" aria-selected="false" tabindex="-1" data-tab="ceo" data-mode="deals" hidden><svg class="ico"><use href="#i-building"/></svg>CEO</button>
+          <button role="tab" id="tab-sales" aria-controls="panel-sales" aria-selected="false" tabindex="-1" data-tab="sales" data-mode="deals" hidden><svg class="ico"><use href="#i-trend"/></svg>Sales</button>
+          <button role="tab" id="tab-lead" aria-controls="panel-lead" aria-selected="false" tabindex="-1" data-tab="lead" data-mode="deals" hidden><svg class="ico"><use href="#i-megaphone"/></svg>Lead Gen</button>
+          <button role="tab" id="tab-financial" aria-controls="panel-financial" aria-selected="false" tabindex="-1" data-tab="financial" data-mode="deals" hidden><svg class="ico"><use href="#i-banknote"/></svg>Financial</button>
           <button role="tab" id="tab-table" aria-controls="panel-table" aria-selected="false" tabindex="-1" data-tab="table"><svg class="ico"><use href="#i-list"/></svg>All rows</button>
           <button role="tab" id="tab-manage" aria-controls="panel-manage" aria-selected="false" tabindex="-1" data-tab="manage" data-admin hidden><svg class="ico"><use href="#i-upload"/></svg>Manage data</button>
+        </div>
+        <div class="filters" data-mode="deals" hidden>
+          <label class="period">
+            <svg class="ico"><use href="#i-users"/></svg>
+            <span class="sr-only">Agent</span>
+            <select id="f-agent"><option value="all">All agents</option></select>
+          </label>
+          <label class="period">
+            <svg class="ico"><use href="#i-calendar"/></svg>
+            <span class="sr-only">Period</span>
+            <select id="f-period">
+              <option value="ytd">Year to date</option>
+              <option value="qtd">Quarter to date</option>
+              <option value="l90">Last 90 days</option>
+              <option value="l30">Last 30 days</option>
+              <option value="mtd">Month to date</option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -144,6 +173,174 @@
             <div class="chart bars" id="bars"></div>
             <p class="note" id="lb-note" hidden></p>
           </section>
+        </section>
+
+        <!-- ================= CEO (transactions report) ================= -->
+        <section id="panel-ceo" role="tabpanel" aria-labelledby="tab-ceo" hidden>
+          <h1 class="sr-only">CEO dashboard</h1>
+          <div class="kpis" id="d-kpis-ceo"></div>
+          <div class="grid grid--side">
+            <div class="stack">
+              <section class="card" id="d-goal-gap" aria-labelledby="h-d-gap">
+                <div class="card__head">
+                  <h2 id="h-d-gap">Goal / Gap Countdown</h2>
+                  <svg class="card__icon card__icon--accent"><use href="#i-timer"/></svg>
+                </div>
+                <div id="d-countdown"></div>
+              </section>
+              <section class="card" aria-labelledby="h-d-snap">
+                <div class="card__head">
+                  <h2 id="h-d-snap">Pipeline Snapshot</h2>
+                  <button class="link-btn" data-goto="financial">Details</button>
+                </div>
+                <div id="d-pipe-snap"></div>
+              </section>
+            </div>
+            <section class="card card--flush" aria-labelledby="h-d-gci">
+              <div class="card__head card__head--ruled">
+                <div>
+                  <h2 id="h-d-gci">Gross Commission Income</h2>
+                  <div class="totals" id="d-gci-totals"></div>
+                </div>
+              </div>
+              <div class="card__body">
+                <p class="card__sub" id="d-gci-sub"></p>
+                <div class="chart" id="d-chart-gci"></div>
+                <div class="legend" aria-hidden="true" id="d-gci-legend"></div>
+                <details class="table-view"><summary>View as table</summary><div class="table-scroll" id="d-table-gci"></div></details>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- ================= Sales ================= -->
+        <section id="panel-sales" role="tabpanel" aria-labelledby="tab-sales" hidden>
+          <h1 class="sr-only">Sales dashboard</h1>
+          <div class="kpis" id="d-kpis-sales"></div>
+          <section class="card" aria-labelledby="h-d-lb">
+            <div class="card__head">
+              <div>
+                <h2 id="h-d-lb">Agent Leaderboard</h2>
+                <p class="card__sub" id="d-lb-sub">Closed deals in the selected period. Click a column header to sort.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="d-leaderboard">
+                <thead>
+                  <tr>
+                    <th scope="col" data-key="name"><button>Agent</button></th>
+                    <th scope="col" class="num" data-key="units"><button>Units</button></th>
+                    <th scope="col" class="num" data-key="buyer"><button>Buyer</button></th>
+                    <th scope="col" class="num" data-key="listing"><button>Listing</button></th>
+                    <th scope="col" class="num" data-key="volume"><button>Volume</button></th>
+                    <th scope="col" class="num" data-key="gci" aria-sort="descending"><button>GCI</button></th>
+                    <th scope="col" class="num" data-key="profit"><button>Gross profit</button></th>
+                    <th scope="col" class="num" data-key="pending"><button>Pending</button></th>
+                    <th scope="col" data-key="share"><button>Share of GCI</button></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="card" aria-labelledby="h-d-tx">
+            <div class="card__head">
+              <div>
+                <h2 id="h-d-tx">Recent Transactions</h2>
+                <p class="card__sub">Latest 10 closings in the selected period</p>
+              </div>
+              <button class="btn btn--ghost btn--sm" id="d-export-csv"><svg class="ico ico--sm"><use href="#i-download"/></svg>Export CSV</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="d-transactions">
+                <thead>
+                  <tr>
+                    <th scope="col">Closed</th><th scope="col">Property</th><th scope="col">Agent</th>
+                    <th scope="col">Side</th><th scope="col">Source</th>
+                    <th scope="col" class="num">Price</th><th scope="col" class="num">GCI</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- ================= Lead Gen ================= -->
+        <section id="panel-lead" role="tabpanel" aria-labelledby="tab-lead" hidden>
+          <h1 class="sr-only">Lead generation dashboard</h1>
+          <div class="kpis" id="d-kpis-lead"></div>
+          <div class="grid grid--table-right">
+            <section class="card" aria-labelledby="h-d-src">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-d-src">Closings by Lead Source</h2>
+                  <p class="card__sub">Closed deals in the selected period</p>
+                </div>
+              </div>
+              <div class="chart" id="d-chart-src"></div>
+            </section>
+            <section class="card" aria-labelledby="h-d-roi">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-d-roi">Source Breakdown</h2>
+                  <p class="card__sub">Closings, volume and GCI by source</p>
+                </div>
+              </div>
+              <div class="table-scroll" id="d-table-src"></div>
+            </section>
+          </div>
+          <div class="grid grid--even">
+            <section class="card" aria-labelledby="h-d-lend">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-d-lend">Top Mortgage Companies</h2>
+                  <p class="card__sub">Closed deals in the selected period</p>
+                </div>
+                <svg class="card__icon" aria-hidden="true"><use href="#i-handshake"/></svg>
+              </div>
+              <div class="table-scroll" id="d-table-lender"></div>
+            </section>
+            <section class="card" aria-labelledby="h-d-title">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-d-title">Top Title Companies</h2>
+                  <p class="card__sub">Closed deals in the selected period</p>
+                </div>
+                <svg class="card__icon" aria-hidden="true"><use href="#i-handshake"/></svg>
+              </div>
+              <div class="table-scroll" id="d-table-titleco"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- ================= Financial ================= -->
+        <section id="panel-financial" role="tabpanel" aria-labelledby="tab-financial" hidden>
+          <h1 class="sr-only">Financial dashboard</h1>
+          <div class="kpis" id="d-kpis-fin"></div>
+          <div class="grid grid--table-right">
+            <section class="card" aria-labelledby="h-d-pipe">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-d-pipe">Pipeline</h2>
+                  <p class="card__sub" id="d-pipe-sub">Pending deals by expected close month</p>
+                </div>
+              </div>
+              <div class="table-scroll"><table class="data-table" id="d-pipeline">
+                <thead><tr><th scope="col">Expected close</th><th scope="col" class="num">Deals</th><th scope="col" class="num">Volume</th><th scope="col" class="num">Est. GCI</th></tr></thead>
+                <tbody></tbody>
+              </table></div>
+            </section>
+            <section class="card" aria-labelledby="h-d-month">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-d-month">Monthly Results</h2>
+                  <p class="card__sub" id="d-month-sub"></p>
+                </div>
+              </div>
+              <div class="table-scroll" id="d-table-month"></div>
+            </section>
+          </div>
         </section>
 
         <!-- All rows -->
@@ -197,6 +394,23 @@
                 <button class="btn btn--primary" type="submit" id="up-btn"><svg class="ico ico--sm"><use href="#i-upload"/></svg>Upload report</button>
               </form>
             </section>
+            <section class="card" aria-labelledby="h-goals">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-goals">Team goals</h2>
+                  <p class="card__sub">clarityNOW's transaction export doesn't include goals. Set the team's annual goals here to turn on goal progress, the Goal / Gap countdown and the goal line on the GCI chart.</p>
+                </div>
+                <svg class="card__icon card__icon--accent" aria-hidden="true"><use href="#i-target"/></svg>
+              </div>
+              <form class="upload" id="goals-form" novalidate>
+                <label class="field"><span>Year</span><input type="number" id="g-year" min="2000" max="2100" required /></label>
+                <label class="field"><span>GCI goal ($)</span><input type="text" inputmode="decimal" id="g-gci" placeholder="e.g. 6,500,000" /></label>
+                <label class="field"><span>Closed units goal</span><input type="text" inputmode="numeric" id="g-units" placeholder="e.g. 600" /></label>
+                <label class="field"><span>Closed volume goal ($)</span><input type="text" inputmode="decimal" id="g-volume" placeholder="e.g. 250,000,000" /></label>
+                <p class="form-msg" id="g-msg" role="status" hidden></p>
+                <button class="btn btn--primary" type="submit" id="g-btn">Save goals</button>
+              </form>
+            </section>
             <section class="card" aria-labelledby="h-list">
               <div class="card__head">
                 <div>
@@ -214,6 +428,7 @@
     </div>
   </div>
 
+  <script src="js/team-deals.js"></script>
   <script src="js/team.js"></script>
 </body>
 </html>

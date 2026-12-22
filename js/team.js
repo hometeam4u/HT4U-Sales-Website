@@ -18,7 +18,9 @@
   const fmtNum = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const fmtWhen = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-  const state = { role: null, reports: [], reportId: null, metric: null, sortCol: null, sortDir: "desc", search: "", showInactive: false };
+  const state = { role: null, reports: [], reportId: null, metric: null, sortCol: null, sortDir: "desc", search: "", showInactive: false, agent: "all", period: "ytd", goals: {}, mode: "generic", year: new Date().getFullYear() };
+  // Columns never shown on screen or in exports (client contact details)
+  const PRIVATE_COL = /e-?mail|phone|mobile|cell/i;
 
   // ---------------------------------------------------------------------------
   // API
@@ -87,12 +89,37 @@
   // Reports
   // ---------------------------------------------------------------------------
   async function loadReports() {
-    const { reports } = await api("/api/reports");
+    const [{ reports }, goals] = await Promise.all([
+      api("/api/reports"),
+      api("/api/goals").then((g) => g.goals).catch(() => ({})),
+    ]);
+    state.goals = goals || {};
     setReports(reports);
   }
 
+  // clarityNOW exports dollar amounts as text ("$829000"); turn columns like that into numbers
+  const NUMERIC_TEXT = /^\(?-?\$?-?[\d,]+(\.\d+)?\)?$/;
+  function normalize(report) {
+    if (report._normalized) return report;
+    report.headers.forEach((_, i) => {
+      const vals = report.rows.map((r) => r[i]).filter((v) => v !== null && v !== "");
+      if (!vals.length || vals.every((v) => typeof v === "number")) return;
+      if (!vals.every((v) => typeof v === "number" || (typeof v === "string" && NUMERIC_TEXT.test(v.trim())))) return;
+      for (const r of report.rows) {
+        const v = r[i];
+        if (typeof v !== "string") continue;
+        const t = v.trim();
+        const neg = /^\(.*\)$/.test(t) || t.includes("-");
+        const n = Number(t.replace(/[()$,-]/g, ""));
+        r[i] = Number.isFinite(n) ? (neg ? -n : n) : v;
+      }
+    });
+    report._normalized = true;
+    return report;
+  }
+
   function setReports(reports) {
-    state.reports = reports;
+    state.reports = reports.map(normalize);
     const saved = localStorage.getItem("ht4u-report");
     const keep = reports.find((r) => r.id === state.reportId) || reports.find((r) => r.name === saved) || reports[0];
     state.reportId = keep ? keep.id : null;
@@ -101,7 +128,7 @@
       : `<option value="">No reports yet</option>`;
     $("#f-report").value = state.reportId || "";
     $("#report-names").innerHTML = reports.map((r) => `<option value="${esc(r.name)}">`).join("");
-    state.metric = null; state.sortCol = null;
+    state.metric = null; state.sortCol = null; state.agent = "all";
     render();
     renderReportList();
   }
@@ -110,7 +137,7 @@
     state.reportId = e.target.value;
     const r = current();
     if (r) localStorage.setItem("ht4u-report", r.name);
-    state.metric = null; state.sortCol = null;
+    state.metric = null; state.sortCol = null; state.agent = "all";
     render();
   });
 
@@ -122,7 +149,7 @@
     const cols = headers.map((h, i) => {
       const vals = rows.map((r) => r[i]).filter((v) => v !== null && v !== "");
       const numeric = vals.length > 0 && vals.every((v) => typeof v === "number");
-      return { i, name: h, numeric, money: numeric && MONEY.test(h), filled: vals.length };
+      return { i, name: h, numeric, money: numeric && MONEY.test(h), filled: vals.length, hidden: PRIVATE_COL.test(h) };
     });
     const label = cols.find((c) => !c.numeric && c.filled) || cols[0];
     const nums = cols.filter((c) => c.numeric && c.i !== label.i);
@@ -135,20 +162,50 @@
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
+  function setMode(mode) {
+    const changed = state.mode !== mode;
+    state.mode = mode;
+    $$("[data-mode]").forEach((el) => (el.hidden = el.dataset.mode !== mode));
+    // Keep the open tab if it still exists, otherwise go to the mode's first view
+    const open = tabBtns.find((b) => b.getAttribute("aria-selected") === "true");
+    if (changed || !open || open.hidden) selectTab(mode === "deals" ? "ceo" : "overview");
+  }
+
   function render() {
     const r = current();
     const has = Boolean(r);
+    const map = has && window.HT4UDeals ? window.HT4UDeals.detect(r) : null;
+    const reportMeta = has ? [esc(r.name), r.period ? esc(r.period) : "Date range not set", `Updated ${esc(fmtWhen(r.uploadedAt))}`] : [];
+
+    if (map) {
+      setMode("deals");
+      const agents = window.HT4UDeals.agents(r, map);
+      if (state.agent !== "all" && !agents.includes(state.agent)) state.agent = "all";
+      $("#f-agent").innerHTML = `<option value="all">All agents (${agents.length})</option>` +
+        agents.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+      $("#f-agent").value = state.agent;
+      $("#f-period").value = state.period;
+      const out = window.HT4UDeals.render({ report: r, map, goals: state.goals, agent: state.agent, period: state.period });
+      state.year = out.year;
+      $("#meta").innerHTML = [esc(out.subtitle), ...reportMeta.slice(1)].join(" · ");
+      renderTable();
+      fillGoalsForm();
+      return;
+    }
+
+    setMode("generic");
     $("#kpis").hidden = !has;
     $("#lb-card").hidden = !has;
     $("#overview-empty").innerHTML = has ? "" : emptyState();
-    $("#meta").innerHTML = has
-      ? [esc(r.name), r.period ? esc(r.period) : "Date range not set", `Updated ${esc(fmtWhen(r.uploadedAt))}`].join(" · ")
-      : "";
+    $("#meta").innerHTML = reportMeta.join(" · ");
     if (!has) { renderTable(); return; }
     renderKpis(r);
     renderLeaderboard(r);
     renderTable();
   }
+
+  $("#f-agent").addEventListener("change", (e) => { state.agent = e.target.value; render(); });
+  $("#f-period").addEventListener("change", (e) => { state.period = e.target.value; render(); });
 
   function emptyState() {
     const admin = state.role === "admin";
@@ -271,7 +328,8 @@
     if (!state.showInactive && a.nums.length) rows = rows.filter(a.active);
     if (state.search) {
       const q = state.search.toLowerCase();
-      rows = rows.filter((r) => r.some((v) => v !== null && String(v).toLowerCase().includes(q)));
+      const shown = a.cols.filter((c) => !c.hidden);
+      rows = rows.filter((r) => shown.some((c) => r[c.i] !== null && String(r[c.i]).toLowerCase().includes(q)));
     }
     if (state.sortCol === null) state.sortCol = a.nums.length ? a.nums[0].i : a.label.i;
     const i = state.sortCol, dir = state.sortDir === "asc" ? 1 : -1;
@@ -294,15 +352,17 @@
       $("#rows-sub").textContent = "";
       return;
     }
-    table.tHead.innerHTML = `<tr>${a.cols.map((c) => {
+    const cols = a.cols.filter((c) => !c.hidden && c.filled);
+    table.tHead.innerHTML = `<tr>${cols.map((c) => {
       const sort = c.i === state.sortCol ? ` aria-sort="${state.sortDir === "asc" ? "ascending" : "descending"}"` : "";
       return `<th scope="col"${c.numeric ? ' class="num"' : ""} data-col="${c.i}"${sort}><button>${esc(c.name)}</button></th>`;
     }).join("")}</tr>`;
     table.tBodies[0].innerHTML = rows.length
-      ? rows.map((r) => `<tr>${a.cols.map((c) => `<td${c.numeric ? ' class="num"' : ""}>${esc(fmtCell(c, r[c.i]))}</td>`).join("")}</tr>`).join("")
-      : `<tr><td colspan="${a.cols.length}">No rows match.</td></tr>`;
+      ? rows.map((r) => `<tr>${cols.map((c) => `<td${c.numeric ? ' class="num"' : ""}>${esc(fmtCell(c, r[c.i]))}</td>`).join("")}</tr>`).join("")
+      : `<tr><td colspan="${cols.length}">No rows match.</td></tr>`;
     const hidden = report.rows.length - rows.length;
-    $("#rows-sub").textContent = `Showing ${rows.length} of ${report.rows.length} rows${hidden && !state.showInactive && !state.search ? " (rows with no activity are hidden)" : ""}. Click a column header to sort.`;
+    const priv = a.cols.filter((c) => c.hidden).length;
+    $("#rows-sub").textContent = `Showing ${rows.length} of ${report.rows.length} rows${hidden && !state.showInactive && !state.search ? " (rows with no activity are hidden)" : ""}. Click a column header to sort.${priv ? " Client contact details are not shown." : ""}`;
   }
 
   $("#rows-table").addEventListener("click", (e) => {
@@ -317,10 +377,11 @@
   $("#f-inactive").addEventListener("change", (e) => { state.showInactive = e.target.checked; renderTable(); });
 
   $("#export-csv").addEventListener("click", () => {
-    const { report, rows } = tableRows();
+    const { report, rows, a: info } = tableRows();
     if (!report) return;
+    const cols = info.cols.filter((c) => !c.hidden && c.filled);
     const cell = (v) => (v === null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-    const csv = [report.headers, ...rows].map((r) => r.map(cell).join(",")).join("\n");
+    const csv = [cols.map((c) => c.name), ...rows.map((r) => cols.map((c) => r[c.i]))].map((r) => r.map(cell).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     a.download = `${report.name.replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
@@ -355,6 +416,42 @@
       setReports(reports);
     } catch (ex) {
       alert(ex.message);
+      btn.disabled = false;
+    }
+  });
+
+  function fillGoalsForm() {
+    const yr = $("#g-year");
+    if (!yr || document.activeElement && $("#goals-form").contains(document.activeElement)) return;
+    yr.value = yr.value || state.year;
+    const g = state.goals[yr.value] || {};
+    $("#g-gci").value = g.gci != null ? g.gci.toLocaleString("en-US") : "";
+    $("#g-units").value = g.units != null ? g.units.toLocaleString("en-US") : "";
+    $("#g-volume").value = g.volume != null ? g.volume.toLocaleString("en-US") : "";
+  }
+  $("#g-year").addEventListener("change", () => {
+    const g = state.goals[$("#g-year").value] || {};
+    $("#g-gci").value = g.gci != null ? g.gci.toLocaleString("en-US") : "";
+    $("#g-units").value = g.units != null ? g.units.toLocaleString("en-US") : "";
+    $("#g-volume").value = g.volume != null ? g.volume.toLocaleString("en-US") : "";
+  });
+
+  $("#goals-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("#g-msg"), btn = $("#g-btn");
+    const say = (t, kind) => { msg.textContent = t; msg.className = `form-msg form-msg--${kind}`; msg.hidden = false; };
+    btn.disabled = true;
+    try {
+      const { goals } = await api("/api/goals", {
+        method: "PUT",
+        body: JSON.stringify({ year: $("#g-year").value, gci: $("#g-gci").value, units: $("#g-units").value, volume: $("#g-volume").value }),
+      });
+      state.goals = goals;
+      say(`Saved goals for ${$("#g-year").value}. The dashboards now show progress against them.`, "ok");
+      render();
+    } catch (ex) {
+      say(ex.message, "error");
+    } finally {
       btn.disabled = false;
     }
   });
@@ -404,7 +501,7 @@
   const visibleTabs = () => tabBtns.filter((b) => !b.hidden);
 
   function selectTab(name, { focus = false } = {}) {
-    if (!visibleTabs().some((b) => b.dataset.tab === name)) name = "overview";
+    if (!visibleTabs().some((b) => b.dataset.tab === name)) name = (visibleTabs()[0] || tabBtns[0]).dataset.tab;
     tabBtns.forEach((b) => {
       const on = b.dataset.tab === name;
       b.setAttribute("aria-selected", String(on));
@@ -412,7 +509,8 @@
       document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
       if (on && focus) b.focus();
     });
-    sideLinks.forEach((a) => a.classList.toggle("is-active", a.dataset.tab === name));
+    const firstLink = sideLinks.find((a) => a.dataset.tab === name && !a.dataset.target);
+    sideLinks.forEach((a) => a.classList.toggle("is-active", a === firstLink));
     history.replaceState(null, "", "#" + name);
     hideTip();
   }
@@ -452,7 +550,9 @@
   sideLinks.forEach((a) => a.addEventListener("click", (e) => {
     e.preventDefault();
     selectTab(a.dataset.tab);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const target = a.dataset.target && document.getElementById(a.dataset.target);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
     if (small.matches) closeDrawer();
   }));
 
