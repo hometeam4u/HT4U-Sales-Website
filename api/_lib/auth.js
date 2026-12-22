@@ -6,7 +6,7 @@
 //   SESSION_SECRET  long random string used to sign the cookie
 
 const crypto = require("crypto");
-const { cmd, configured } = require("./store");
+const { get, hit, configured } = require("./store");
 const { httpError } = require("./http");
 
 const COOKIE = "ht4u_session";
@@ -74,14 +74,12 @@ function clientIp(req) {
 // Throttles password guessing. Skipped if storage isn't configured yet.
 async function checkRateLimit(req) {
   if (!configured()) return;
-  const n = Number(await cmd("GET", `ht4u:login:${clientIp(req)}`)) || 0;
+  const n = Number(await get(`ht4u:login:${clientIp(req)}`)) || 0;
   if (n >= MAX_ATTEMPTS) throw httpError(429, "Too many sign-in attempts. Try again in 15 minutes.");
 }
 async function recordFailure(req) {
   if (!configured()) return;
-  const key = `ht4u:login:${clientIp(req)}`;
-  const n = await cmd("INCR", key);
-  if (Number(n) === 1) await cmd("EXPIRE", key, WINDOW);
+  await hit(`ht4u:login:${clientIp(req)}`, WINDOW);
 }
 
 module.exports = { roleForPassword, issue, clear, readSession, require: require_, checkRateLimit, recordFailure };
