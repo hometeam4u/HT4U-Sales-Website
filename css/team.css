@@ -1,0 +1,102 @@
+/* ==========================================================================
+   Private team dashboard (team.html). Builds on css/dashboard.css.
+   ========================================================================== */
+
+[hidden] { display: none !important; }
+
+.loading { text-align: center; margin-top: 30vh; color: var(--ink-3); }
+
+/* ---------- Sign in ---------- */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.login__card {
+  width: min(420px, 100%); display: grid; gap: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  padding: 36px 32px; box-shadow: var(--shadow);
+}
+.login__logo { height: 56px; width: auto; justify-self: center; margin-bottom: 4px; }
+.login__title {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin: 0; font-size: 1.35rem; color: var(--brand-900); text-transform: none; letter-spacing: 0;
+}
+.login__sub { margin: 0; text-align: center; font-size: 0.9rem; color: var(--ink-3); }
+.login__back { justify-self: center; font-size: 0.86rem; }
+
+.field > span { font-size: 0.85rem; font-weight: 600; color: var(--ink-2); }
+.field small { font-weight: 500; color: var(--ink-3); margin-left: 4px; }
+.field input[type="file"] { padding: 9px; background: var(--surface-2); }
+
+.form-msg { margin: 0; font-size: 0.9rem; border-radius: 8px; padding: 10px 12px; }
+.form-msg--error { color: var(--critical); background: #fdeeee; }
+.form-msg--ok { color: var(--good-text); background: #e8f6ea; }
+.form-msg--info { color: var(--brand-800); background: var(--brand-100); }
+
+/* ---------- Shell tweaks ---------- */
+.badge-private { display: inline-flex; align-items: center; gap: 6px; cursor: default; }
+.app button.icon-btn { font: inherit; }
+.sidebar ul a[data-signout] { cursor: pointer; }
+
+/* KPI grid sized to however many columns a report has */
+.kpis--auto { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.kpi__value small { font-size: 1rem; font-weight: 600; color: var(--ink-3); }
+.kpi__foot--stack { flex-direction: column; margin-top: auto; padding-top: 4px; }
+
+/* ---------- Leaderboard bars (single series, direct-labeled) ---------- */
+/* .card li in styles.css adds check marks to marketing lists; not wanted here */
+.bars__list li::before, .report-list li::before { content: none; }
+.bars__list li, .report-list li { padding-left: 0; margin: 0; font-size: inherit; }
+.bars__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bars__row {
+  display: grid; grid-template-columns: 28px minmax(120px, 220px) minmax(0, 1fr) 88px;
+  align-items: center; gap: 12px; padding: 7px 8px !important; border-radius: 8px; outline: none;
+}
+.bars__row:hover, .bars__row:focus-visible { background: #f5f7fa; }
+.bars__row:focus-visible { box-shadow: inset 0 0 0 2px var(--brand-500); }
+.bars__rank { font-size: 0.8rem; color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+.bars__name { font-size: 0.92rem; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bars__track { height: 14px; display: block; }
+.bars__fill { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.bars__val { font-size: 0.9rem; font-weight: 600; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.bars .tooltip { transform: translate(-50%, calc(-100% - 8px)); }
+
+.note { font-size: 0.86rem; color: var(--ink-2); margin: 16px 0 0; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; }
+
+/* ---------- Table toolbar ---------- */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 12px; }
+.search input {
+  font: inherit; font-size: 0.92rem; padding: 8px 12px; min-width: 240px;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+}
+.search input:focus { outline: 2px solid var(--brand-500); border-color: transparent; }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--ink-2); cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--brand-600); }
+
+/* ---------- Manage data ---------- */
+.upload { display: grid; gap: 16px; }
+.upload .btn { justify-self: start; }
+.report-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.report-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px 0; border-bottom: 1px solid var(--line);
+}
+.report-list li:last-child { border-bottom: 0; }
+.report-list strong { display: block; color: var(--brand-900); }
+.report-list small { color: var(--ink-3); font-size: 0.82rem; }
+.report-list .icon-btn:hover { color: var(--critical); border-color: var(--critical); }
+.report-list__empty { color: var(--ink-3); font-size: 0.9rem; }
+
+/* ---------- Empty state ---------- */
+.empty { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 48px 28px; }
+.empty h2 { margin: 0; color: var(--brand-900); font-size: 1.25rem; }
+.empty p { margin: 0; max-width: 460px; color: var(--ink-2); }
+
+@media (max-width: 640px) {
+  .bars__row { grid-template-columns: 20px minmax(110px, 1.4fr) minmax(0, 1fr) auto; gap: 8px; }
+  .search input { min-width: 0; width: 100%; }
+  .login__card { padding: 28px 22px; }
+}
+
+/* Hidden tooltip must not widen the page on phones */
+.bars .tooltip:not(.is-on) { display: none; }
+#lb-card .card__head { flex-wrap: wrap; }
+#lb-card .period { margin-left: 0; max-width: 100%; }
+#lb-card .period select { max-width: 100%; text-overflow: ellipsis; }

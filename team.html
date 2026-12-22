@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Team Dashboard — HomeTeam4u</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/team.css" />
+</head>
+<body class="app-body">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Reusable line icons -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+      <symbol id="i-trend" viewBox="0 0 24 24"><path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+      <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+      <symbol id="i-dollar" viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
+      <symbol id="i-dollar-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></symbol>
+      <symbol id="i-banknote" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-4M13 17V9M18 17V5"/></symbol>
+      <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+      <symbol id="i-pipeline" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 0 20a15.3 15.3 0 0 1 0-20z"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M16 15l-3-3 3-3"/></symbol>
+      <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></symbol>
+      <symbol id="i-chevrons" viewBox="0 0 24 24"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Sign in -->
+  <main class="login" id="login" hidden>
+    <form class="login__card" id="login-form" novalidate>
+      <img src="assets/logo.png" alt="HomeTeam4u" class="login__logo" />
+      <h1 class="login__title"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Team Dashboard</h1>
+      <p class="login__sub">Private to the HomeTeam4u team. Enter the team or admin password.</p>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" id="login-password" autocomplete="current-password" required />
+      </label>
+      <p class="form-msg form-msg--error" id="login-error" role="alert" hidden></p>
+      <button class="btn btn--primary" type="submit" id="login-btn">Sign in</button>
+      <a class="login__back" href="index.html">Back to website</a>
+    </form>
+  </main>
+
+  <p class="loading" id="loading">Loading…</p>
+
+  <div class="app" id="app" hidden>
+    <aside class="sidebar" id="sidebar" aria-label="Dashboard navigation">
+      <a href="index.html" class="sidebar__brand">
+        <img src="assets/logo-mark-white.png" alt="" width="40" height="36" />
+        <span class="sidebar__label">HomeTeam<span>4u</span></span>
+      </a>
+      <nav class="sidebar__nav">
+        <p class="sidebar__heading"><span class="sidebar__label">Team dashboard</span></p>
+        <ul>
+          <li><a href="#overview" data-tab="overview" class="is-active" title="Overview"><svg class="ico"><use href="#i-gauge"/></svg><span class="sidebar__label">Overview</span></a></li>
+          <li><a href="#table" data-tab="table" title="All rows"><svg class="ico"><use href="#i-list"/></svg><span class="sidebar__label">All rows</span></a></li>
+          <li data-admin hidden><a href="#manage" data-tab="manage" title="Manage data"><svg class="ico"><use href="#i-upload"/></svg><span class="sidebar__label">Manage data</span></a></li>
+        </ul>
+        <p class="sidebar__heading"><span class="sidebar__label">Others</span></p>
+        <ul>
+          <li><a href="index.html" data-external title="Website"><svg class="ico"><use href="#i-globe"/></svg><span class="sidebar__label">Back to website</span></a></li>
+          <li><a href="#" data-signout title="Sign out"><svg class="ico"><use href="#i-logout"/></svg><span class="sidebar__label">Sign out</span></a></li>
+        </ul>
+      </nav>
+      <div class="sidebar__user">
+        <span class="avatar" aria-hidden="true">HT</span>
+        <span class="sidebar__label">
+          <strong>HomeTeam4u</strong>
+          <small id="role-label">Team</small>
+        </span>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <div class="app__main">
+      <header class="topbar">
+        <button class="icon-btn" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar">
+          <svg class="ico"><use href="#i-panel"/></svg>
+        </button>
+        <label class="switcher">
+          <svg class="ico"><use href="#i-file"/></svg>
+          <span class="sr-only">Report</span>
+          <select id="f-report"></select>
+          <svg class="ico ico--sm"><use href="#i-chevrons"/></svg>
+        </label>
+        <div class="topbar__right">
+          <span class="badge-demo badge-private" title="Only signed-in team members can see this page's data."><svg class="ico ico--sm" aria-hidden="true"><use href="#i-lock"/></svg>Private</span>
+          <button class="icon-btn" data-signout aria-label="Sign out" title="Sign out"><svg class="ico"><use href="#i-logout"/></svg></button>
+        </div>
+      </header>
+
+      <div class="subbar">
+        <div class="subbar__title"><svg class="ico"><use href="#i-gauge"/></svg><span>Team Dashboard</span></div>
+        <div class="tabs" role="tablist" aria-label="Views">
+          <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" data-tab="overview"><svg class="ico"><use href="#i-gauge"/></svg>Overview</button>
+          <button role="tab" id="tab-table" aria-controls="panel-table" aria-selected="false" tabindex="-1" data-tab="table"><svg class="ico"><use href="#i-list"/></svg>All rows</button>
+          <button role="tab" id="tab-manage" aria-controls="panel-manage" aria-selected="false" tabindex="-1" data-tab="manage" data-admin hidden><svg class="ico"><use href="#i-upload"/></svg>Manage data</button>
+        </div>
+      </div>
+
+      <main id="main" class="content">
+        <p class="content__meta" id="meta"></p>
+
+        <!-- Overview -->
+        <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <h1 class="sr-only">Overview</h1>
+          <div id="overview-empty"></div>
+          <div class="kpis kpis--auto" id="kpis"></div>
+          <section class="card" id="lb-card" aria-labelledby="h-lb">
+            <div class="card__head">
+              <div>
+                <h2 id="h-lb">Leaderboard</h2>
+                <p class="card__sub" id="lb-sub"></p>
+              </div>
+              <label class="period">
+                <svg class="ico"><use href="#i-chart"/></svg>
+                <span class="sr-only">Rank by</span>
+                <select id="f-metric"></select>
+              </label>
+            </div>
+            <div class="chart bars" id="bars"></div>
+            <p class="note" id="lb-note" hidden></p>
+          </section>
+        </section>
+
+        <!-- All rows -->
+        <section id="panel-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+          <h1 class="sr-only">All rows</h1>
+          <section class="card" aria-labelledby="h-rows">
+            <div class="card__head">
+              <div>
+                <h2 id="h-rows">All rows</h2>
+                <p class="card__sub" id="rows-sub">Click a column header to sort.</p>
+              </div>
+              <button class="btn btn--ghost btn--sm" id="export-csv"><svg class="ico ico--sm"><use href="#i-download"/></svg>Export CSV</button>
+            </div>
+            <div class="toolbar">
+              <label class="search"><span class="sr-only">Search</span><input type="search" id="f-search" placeholder="Search…" /></label>
+              <label class="check"><input type="checkbox" id="f-inactive" /> Show rows with no activity</label>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="rows-table"><thead></thead><tbody></tbody></table>
+            </div>
+          </section>
+        </section>
+
+        <!-- Manage data (admins) -->
+        <section id="panel-manage" role="tabpanel" aria-labelledby="tab-manage" hidden>
+          <h1 class="sr-only">Manage data</h1>
+          <div class="grid grid--even">
+            <section class="card" aria-labelledby="h-up">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-up">Upload a clarityNOW report</h2>
+                  <p class="card__sub">Export a report from clarityNOW as Excel or CSV and upload it here. Uploading a report with the same name replaces the old one, which is how you refresh the numbers.</p>
+                </div>
+                <svg class="card__icon card__icon--accent" aria-hidden="true"><use href="#i-upload"/></svg>
+              </div>
+              <form class="upload" id="upload-form" novalidate>
+                <label class="field">
+                  <span>Report file (.xlsx or .csv)</span>
+                  <input type="file" id="up-file" required />
+                </label>
+                <label class="field">
+                  <span>Report name <small>optional</small></span>
+                  <input type="text" id="up-name" maxlength="80" placeholder="e.g. Listings Taken" list="report-names" />
+                  <datalist id="report-names"></datalist>
+                </label>
+                <label class="field">
+                  <span>Date range it covers <small>optional</small></span>
+                  <input type="text" id="up-period" maxlength="80" placeholder="e.g. Jan 1 – Dec 21, 2026" />
+                </label>
+                <p class="form-msg" id="up-msg" role="status" hidden></p>
+                <button class="btn btn--primary" type="submit" id="up-btn"><svg class="ico ico--sm"><use href="#i-upload"/></svg>Upload report</button>
+              </form>
+            </section>
+            <section class="card" aria-labelledby="h-list">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-list">Uploaded reports</h2>
+                  <p class="card__sub">Stored privately on Vercel, never in the GitHub repo.</p>
+                </div>
+              </div>
+              <ul class="report-list" id="report-list"></ul>
+            </section>
+          </div>
+        </section>
+
+        <p class="content__foot">© <span id="year">2026</span> HomeTeam4u. Private team data, do not share. <a href="index.html">Back to website</a></p>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/team.js"></script>
+</body>
+</html>

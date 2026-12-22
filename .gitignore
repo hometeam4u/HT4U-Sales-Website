@@ -1,0 +1,9 @@
+# Local preview data and exported reports: real team data must never be committed
+.local-data/
+*.xlsx
+*.xls
+*.csv
+.vercel
+.env*
+node_modules/
+.DS_Store
