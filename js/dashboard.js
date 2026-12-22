@@ -1,4 +1,4 @@
-// HT4U Analytics — demo dashboard
+// HomeTeam4u — demo dashboard
 // Everything here runs on generated sample data. To wire it to real data, replace
 // `buildSampleData()` with a fetch from your API returning the same shapes:
 //   agents:       [{ name, office, goal }]
@@ -93,14 +93,19 @@
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
+  const LIST_TO_CLOSE_DAYS = 60; // typical days from taking a listing to closing it (Goal/Gap countdown)
   const gciOf = (t) => t.price * COMMISSION_RATE;
   const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
   const fmtMoney = (v) =>
     v >= 1e6 ? "$" + (v / 1e6).toFixed(2) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "K" : "$" + Math.round(v);
+  const fmtBig = (v) =>
+    v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + (v / 1e3).toFixed(1) + "K" : "$" + Math.round(v);
   const fmtFull = (v) => "$" + Math.round(v).toLocaleString("en-US");
   const fmtDate = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 864e5);
+  const $ = (sel) => document.querySelector(sel);
 
   function periodRange(period) {
     const end = TODAY;
@@ -124,6 +129,8 @@
     }
     return total;
   }
+  // Unit goal derived from the GCI goal and the office's typical commission per deal
+  const unitGoalFor = (a, r) => goalForRange(a.goal, r) / (OFFICE_MEDIAN[a.office] * 1.05 * COMMISSION_RATE);
 
   function paceStatus(pct) {
     if (pct >= 1) return { cls: "good", icon: "●", label: "On pace" };
@@ -134,6 +141,7 @@
   // ---------------------------------------------------------------------------
   // State & filtering
   // ---------------------------------------------------------------------------
+  const TABS = ["ceo", "sales", "lead", "financial"];
   const state = { period: "ytd", office: "all", sortKey: "gci", sortDir: "desc" };
   const periodLabels = { ytd: "Year to date", qtd: "Quarter to date", l90: "Last 90 days", l30: "Last 30 days" };
 
@@ -154,34 +162,173 @@
   }
 
   // ---------------------------------------------------------------------------
-  // KPI tiles
+  // KPI cards
   // ---------------------------------------------------------------------------
-  function renderKpis(v) {
+  function delta(cur, prev) {
+    if (!prev) return "";
+    const d = (cur - prev) / prev;
+    return `<span class="muted">${d >= 0 ? "▲" : "▼"} ${Math.abs(d * 100).toFixed(1)}% vs. last year</span>`;
+  }
+
+  function kpiCard({ title, icon, value, goal, actual, goalFmt, foot = "" }) {
+    const eyebrow = `${YEAR} · ${periodLabels[state.period]}`;
+    let body = foot ? `<div class="kpi__foot">${foot}</div>` : "";
+    if (goal != null) {
+      const pct = goal ? actual / goal : 0;
+      const st = paceStatus(pct);
+      const w = Math.min(100, pct * 100);
+      body = `<div class="kpi__goal"><span>Goal progress</span><b>${goalFmt}</b></div>
+        <div class="kpi__bar" role="progressbar" aria-label="${esc(title)}: ${Math.round(pct * 100)}% of goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(w)}"><span style="width:${w}%"></span></div>
+        <div class="kpi__foot"><span class="status status--${st.cls}">${st.icon} ${Math.round(pct * 100)}% of goal</span>${foot}</div>`;
+    }
+    return `<section class="card kpi">
+      <div class="kpi__top">
+        <div><div class="kpi__eyebrow">${eyebrow}</div><h2 class="kpi__title">${esc(title)}</h2></div>
+        <svg class="card__icon" aria-hidden="true"><use href="#i-${icon}"/></svg>
+      </div>
+      <div class="kpi__value">${value}</div>${body}
+    </section>`;
+  }
+
+  function periodTotals(v) {
     const gci = sum(v.current, gciOf), gciPrev = sum(v.previous, gciOf);
     const vol = sum(v.current, (t) => t.price), volPrev = sum(v.previous, (t) => t.price);
     const units = v.current.length, unitsPrev = v.previous.length;
-    const avg = units ? vol / units : 0, avgPrev = unitsPrev ? volPrev / unitsPrev : 0;
-    const goal = sum(v.agents, (a) => goalForRange(a.goal, v.range));
-    const pace = goal ? gci / goal : 0;
-    const st = paceStatus(pace);
+    const gciGoal = sum(v.agents, (a) => goalForRange(a.goal, v.range));
+    return { gci, gciPrev, vol, volPrev, units, unitsPrev, gciGoal };
+  }
 
-    const delta = (cur, prev) => {
-      if (!prev) return "";
-      const d = (cur - prev) / prev;
-      const up = d >= 0;
-      return `<div class="kpi__delta kpi__delta--${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(d * 100).toFixed(1)}% <span>vs. last year</span></div>`;
+  function renderCeoKpis(v, k) {
+    const unitGoal = sum(v.agents, (a) => unitGoalFor(a, v.range));
+    const volGoal = k.gciGoal / COMMISSION_RATE;
+    $("#kpis-ceo").innerHTML = [
+      kpiCard({ title: "Closed Units", icon: "home", value: k.units.toLocaleString(), actual: k.units, goal: unitGoal, goalFmt: Math.round(unitGoal).toLocaleString(), foot: delta(k.units, k.unitsPrev) }),
+      kpiCard({ title: "Closed Volume", icon: "chart", value: fmtBig(k.vol), actual: k.vol, goal: volGoal, goalFmt: fmtBig(volGoal), foot: delta(k.vol, k.volPrev) }),
+      kpiCard({ title: "Closed GCI", icon: "dollar-circle", value: fmtBig(k.gci), actual: k.gci, goal: k.gciGoal, goalFmt: fmtBig(k.gciGoal), foot: delta(k.gci, k.gciPrev) }),
+    ].join("");
+  }
+
+  function agentRows(v) {
+    return v.agents.map((a) => {
+      const mine = v.current.filter((t) => t.agent === a.name);
+      const gci = sum(mine, gciOf);
+      const goal = goalForRange(a.goal, v.range);
+      return { name: a.name, office: a.office, units: mine.length, volume: sum(mine, (t) => t.price), gci, pace: goal ? gci / goal : 0 };
+    });
+  }
+
+  function renderSalesKpis(v, k) {
+    const avg = k.units ? k.vol / k.units : 0;
+    const avgPrev = k.unitsPrev ? k.volPrev / k.unitsPrev : 0;
+    const buyer = v.current.filter((t) => t.side === "Buyer").length;
+    const rows = agentRows(v);
+    const onPace = rows.filter((r) => r.pace >= 1).length;
+    const st = paceStatus(rows.length ? onPace / rows.length / 0.75 : 0); // 75%+ of agents on pace counts as healthy
+    $("#kpis-sales").innerHTML = [
+      kpiCard({ title: "Avg. Sale Price", icon: "home", value: fmtBig(avg), foot: delta(avg, avgPrev) }),
+      kpiCard({ title: "Buyer / Listing Sides", icon: "users", value: `${buyer} / ${k.units - buyer}`,
+        foot: `<span class="muted">${k.units ? Math.round((buyer / k.units) * 100) : 0}% buyer side</span>` }),
+      kpiCard({ title: "Agents On Pace", icon: "target", value: `${onPace} of ${rows.length}`,
+        foot: `<span class="status status--${st.cls}">${st.icon} ${rows.length - onPace} behind goal pace</span>` }),
+    ].join("");
+  }
+
+  function sourceRows(v) {
+    return SOURCES.map(([name]) => {
+      const list = v.current.filter((t) => t.source === name);
+      return { name, count: list.length, gci: sum(list, gciOf) };
+    }).sort((a, b) => b.count - a.count);
+  }
+
+  function renderLeadKpis(v, k) {
+    const rows = sourceRows(v);
+    const top = rows[0];
+    const share = k.units ? top.count / k.units : 0;
+    const repeat = v.current.filter((t) => t.source === "Sphere & referral" || t.source === "Past client").length;
+    $("#kpis-lead").innerHTML = [
+      kpiCard({ title: "Top Lead Source", icon: "megaphone", value: Math.round(share * 100) + "%",
+        foot: `<span class="muted">of closings from ${esc(top.name)}</span>` }),
+      kpiCard({ title: "Sphere & Past Clients", icon: "users", value: (k.units ? Math.round((repeat / k.units) * 100) : 0) + "%",
+        foot: `<span class="muted">${repeat} closings from relationships</span>` }),
+      kpiCard({ title: "Avg. GCI per Closing", icon: "dollar-circle", value: fmtBig(k.units ? k.gci / k.units : 0),
+        foot: delta(k.units ? k.gci / k.units : 0, k.unitsPrev ? k.gciPrev / k.unitsPrev : 0) }),
+    ].join("");
+  }
+
+  function renderFinKpis(v, k) {
+    const pipeGci = sum(v.open, gciOf);
+    const late = v.open.filter((t) => t.stage !== "Active listing");
+    $("#kpis-fin").innerHTML = [
+      kpiCard({ title: "Closed GCI", icon: "dollar-circle", value: fmtBig(k.gci), actual: k.gci, goal: k.gciGoal, goalFmt: fmtBig(k.gciGoal), foot: delta(k.gci, k.gciPrev) }),
+      kpiCard({ title: "Projected Pipeline GCI", icon: "pipeline", value: fmtBig(pipeGci),
+        foot: `<span class="muted">${v.open.length} open deals</span>` }),
+      kpiCard({ title: "Under Contract GCI", icon: "banknote", value: fmtBig(sum(late, gciOf)),
+        foot: `<span class="muted">${late.length} deals past contract</span>` }),
+    ].join("");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Goal / Gap countdown (independent of the period filter)
+  // ---------------------------------------------------------------------------
+  function renderCountdown(v) {
+    const q = Math.floor(TODAY.getMonth() / 3);
+    const daysClose = daysBetween(TODAY, new Date(YEAR, q * 3 + 3, 0));
+    const nq = (q + 1) % 4, ny = q === 3 ? YEAR + 1 : YEAR;
+    const listBy = new Date(new Date(ny, nq * 3 + 3, 0).getTime() - LIST_TO_CLOSE_DAYS * 864e5);
+    const daysList = Math.max(0, daysBetween(TODAY, listBy));
+    const days = (n) => `${n}<small>${n === 1 ? "Day" : "Days"}</small>`;
+
+    const teamGoal = sum(v.agents, (a) => a.goal);
+    const ytd = sum(v.thisYear, gciOf);
+    const gap = teamGoal - ytd;
+    const daysLeft = Math.max(1, daysBetween(TODAY, new Date(YEAR, 11, 31)));
+    const pct = teamGoal ? ytd / teamGoal : 0;
+    const note = gap > 0
+      ? `<p class="gap__note status status--bad">■ Gap: ${fmtFull(gap)} · ${fmtMoney(gap / daysLeft)} per day</p>`
+      : `<p class="gap__note status status--good">● Goal reached: ${fmtFull(-gap)} over</p>`;
+
+    $("#countdown").innerHTML = `
+      <div class="countdown"><div class="countdown__num countdown__num--fill">${days(daysList)}</div>
+        <p class="countdown__text">Left to take listings<br>for your Q${nq + 1}${ny !== YEAR ? " " + ny : ""} goal</p></div>
+      <div class="countdown"><div class="countdown__num">${days(daysClose)}</div>
+        <p class="countdown__text">Left to close<br>for your Q${q + 1} goal</p></div>
+      <div class="gap">
+        <div class="gap__row"><span>${YEAR} GCI goal</span><b>${fmtFull(teamGoal)}</b></div>
+        <div class="gap__row"><span>Closed so far</span><b>${fmtFull(ytd)}</b></div>
+        <div class="kpi__bar" role="progressbar" aria-label="${Math.round(pct * 100)}% of annual GCI goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.round(pct * 100))}"><span style="width:${Math.min(100, pct * 100)}%"></span></div>
+        ${note}
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pipeline (snapshot on CEO tab, full table on Financial tab)
+  // ---------------------------------------------------------------------------
+  const STAGES = ["Active listing", "Under contract", "Clear to close"];
+  function pipelineRows(v) {
+    return STAGES.map((s) => {
+      const list = v.open.filter((t) => t.stage === s);
+      return { stage: s, deals: list.length, volume: sum(list, (t) => t.price), gci: sum(list, gciOf) };
+    });
+  }
+
+  function renderPipeline(v) {
+    const rows = pipelineRows(v);
+    const max = Math.max(1, ...rows.map((r) => r.gci));
+    const tot = rows.reduce((a, r) => ({ ...a, deals: a.deals + r.deals, volume: a.volume + r.volume, gci: a.gci + r.gci }), { stage: "Total pipeline", deals: 0, volume: 0, gci: 0 });
+
+    $("#pipe-snap").innerHTML = `<div class="snap">` + rows.map((r) => `
+      <div class="snap__row">
+        <span class="snap__label">${r.stage}</span>
+        <span class="snap__val">${r.deals} deals · <b>${fmtMoney(r.gci)}</b></span>
+        <div class="snap__bar" aria-hidden="true"><span style="width:${(r.gci / max) * 100}%"></span></div>
+      </div>`).join("") +
+      `<div class="snap__total"><span>Projected GCI</span><b>${fmtFull(tot.gci)}</b></div></div>`;
+
+    const tr = (r, bold) => {
+      const b = (x) => (bold ? `<strong>${x}</strong>` : x);
+      return `<tr><td>${b(r.stage)}</td><td class="num">${b(r.deals)}</td><td class="num">${b(fmtMoney(r.volume))}</td><td class="num">${b(fmtFull(r.gci))}</td></tr>`;
     };
-    const tiles = [
-      ["GCI", fmtMoney(gci), delta(gci, gciPrev)],
-      ["Closed units", units.toLocaleString(), delta(units, unitsPrev)],
-      ["Sales volume", fmtMoney(vol), delta(vol, volPrev)],
-      ["Avg. sale price", fmtMoney(avg), delta(avg, avgPrev)],
-      ["Goal pace", Math.round(pace * 100) + "%",
-        `<div class="kpi__delta status status--${st.cls}">${st.icon} ${st.label} <span>· goal ${fmtMoney(goal)}</span></div>`],
-    ];
-    document.getElementById("kpis").innerHTML = tiles
-      .map(([l, val, d]) => `<div class="kpi"><div class="kpi__label">${l}</div><div class="kpi__value">${val}</div>${d}</div>`)
-      .join("");
+    $("#pipeline tbody").innerHTML = rows.map((r) => tr(r)).join("") + tr(tot, true);
   }
 
   // ---------------------------------------------------------------------------
@@ -199,11 +346,6 @@
     const p = Math.pow(10, Math.floor(Math.log10(v)));
     for (const m of [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
     return 10 * p;
-  }
-  // Bar path with 4px rounded data-end, square at the baseline
-  function barPathV(x, y, w, h, r = 4) {
-    r = Math.min(r, h, w / 2);
-    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
   }
   function barPathH(x, y, w, h, r = 4) {
     r = Math.min(r, w, h / 2);
@@ -225,88 +367,108 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Monthly GCI vs goal (bars + dashed goal line, single $ axis)
+  // Gross Commission Income: actual vs goal by month (line chart)
   // ---------------------------------------------------------------------------
   function renderGciChart(v) {
-    const box = document.getElementById("chart-gci");
+    const box = $("#chart-gci");
     box.querySelector("svg")?.remove();
-    const W = 640, H = 260, m = { t: 12, r: 8, b: 26, l: 48 };
+    const W = 760, H = 320, m = { t: 16, r: 18, b: 30, l: 64 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
 
+    const lastMonth = TODAY.getMonth(); // no actuals plotted after the current month
     const actual = MONTHS.map((_, i) => sum(v.thisYear.filter((t) => t.date.getMonth() === i), gciOf));
     const teamGoal = sum(v.agents, (a) => a.goal);
     const goal = SEASON.map((s) => teamGoal * s);
     const max = niceMax(Math.max(...actual, ...goal));
+    const step = iw / (MONTHS.length - 1);
+    const x = (i) => m.l + step * i;
     const y = (val) => m.t + ih - (val / max) * ih;
-    const band = iw / 12, bw = Math.min(28, band * 0.56);
 
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Monthly GCI versus goal for ${YEAR}` });
+    // Totals header
+    const totalActual = sum(actual, (a) => a);
+    $("#gci-totals").innerHTML =
+      `<span><i style="background:var(--series-1)"></i>Actual GCI: <b style="color:var(--series-1)">${fmtFull(totalActual)}</b></span>` +
+      `<span><i style="background:var(--series-2)"></i>Goal GCI: <b style="color:var(--series-2)">${fmtFull(teamGoal)}</b></span>`;
+
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Monthly GCI versus goal for ${YEAR}. Actual ${fmtFull(totalActual)}, goal ${fmtFull(teamGoal)}.` });
     box.prepend(svg);
 
-    // grid + y ticks
+    // Selected period: shaded band behind the months it covers
+    const r = v.range;
+    const inPeriod = MONTHS.map((_, i) => new Date(YEAR, i + 1, 0) >= r.start && new Date(YEAR, i, 1) <= r.end);
+    const first = inPeriod.indexOf(true), last = inPeriod.lastIndexOf(true);
+    if (first >= 0) {
+      const x0 = Math.max(m.l, x(first) - step / 2), x1 = Math.min(W - m.r, x(last) + step / 2);
+      el("rect", { x: x0, y: m.t, width: x1 - x0, height: ih, rx: 6, fill: "var(--brand-100)", opacity: 0.6 }, svg);
+    }
+
+    // Grid + y ticks
     for (let i = 0; i <= 4; i++) {
       const val = (max / 4) * i, yy = y(val);
       if (i > 0) el("line", { class: "gridline", x1: m.l, x2: W - m.r, y1: yy, y2: yy }, svg);
-      el("text", { class: "tick", x: m.l - 8, y: yy + 4, "text-anchor": "end" }, svg).textContent = fmtMoney(val);
+      el("text", { class: "tick", x: m.l - 10, y: yy + 4, "text-anchor": "end" }, svg).textContent = fmtMoney(val);
     }
-
-    // which months fall in the selected period
-    const r = v.range;
-    const monthInPeriod = (i) => new Date(YEAR, i + 1, 0) >= r.start && new Date(YEAR, i, 1) <= r.end;
-
-    const bands = el("g", {}, svg);
-    const bars = el("g", {}, svg);
-    MONTHS.forEach((label, i) => {
-      const cx = m.l + band * i + band / 2;
-      el("rect", { class: "hover-band", x: cx - band / 2, y: m.t, width: band, height: ih, "data-i": i }, bands);
-      const h = Math.max(0, m.t + ih - y(actual[i]));
-      if (h > 0) el("path", { d: barPathV(cx - bw / 2, y(actual[i]), bw, h), fill: "var(--series-1)", class: monthInPeriod(i) ? "" : "is-dim" }, bars);
-      el("text", { x: cx, y: H - 8, "text-anchor": "middle" }, svg).textContent = label;
-    });
     el("line", { class: "baseline", x1: m.l, x2: W - m.r, y1: m.t + ih, y2: m.t + ih }, svg);
+    MONTHS.forEach((label, i) => {
+      el("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, svg).textContent = label;
+    });
 
-    // goal line
-    const pts = goal.map((g, i) => `${m.l + band * i + band / 2},${y(g)}`).join(" ");
-    el("polyline", { points: pts, fill: "none", stroke: "var(--series-2)", "stroke-width": 2, "stroke-dasharray": "6 4", "stroke-linejoin": "round" }, svg);
+    // Goal: dashed line
+    el("polyline", {
+      points: goal.map((g, i) => `${x(i)},${y(g)}`).join(" "),
+      fill: "none", stroke: "var(--series-2)", "stroke-width": 2, "stroke-dasharray": "6 5", "stroke-linejoin": "round",
+    }, svg);
 
-    // hover layer: one hit target per month column, larger than the bar
+    // Actual: soft area + solid line + dots
+    const pts = actual.slice(0, lastMonth + 1).map((a, i) => [x(i), y(a)]);
+    const defs = el("defs", {}, svg);
+    const grad = el("linearGradient", { id: "gci-fill", x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+    el("stop", { offset: "0%", "stop-color": "var(--series-1)", "stop-opacity": 0.18 }, grad);
+    el("stop", { offset: "100%", "stop-color": "var(--series-1)", "stop-opacity": 0 }, grad);
+    el("path", { d: `M${pts[0][0]},${m.t + ih}` + pts.map((p) => `L${p[0]},${p[1]}`).join("") + `L${pts[pts.length - 1][0]},${m.t + ih}Z`, fill: "url(#gci-fill)" }, svg);
+    el("polyline", { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: "var(--series-1)", "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+
+    const guide = el("line", { class: "guide", x1: 0, x2: 0, y1: m.t, y2: m.t + ih }, svg);
+    const dots = pts.map((p) => el("circle", { class: "dot", cx: p[0], cy: p[1], r: 4, fill: "#fff", stroke: "var(--series-1)", "stroke-width": 2 }, svg));
+
+    // Hover: one hit column per month
     const tip = makeTooltip(box);
     MONTHS.forEach((label, i) => {
-      const cx = m.l + band * i + band / 2;
-      const hit = el("rect", { class: "hit", x: cx - band / 2, y: m.t, width: band, height: ih }, svg);
-      const bandEl = bands.children[i];
+      const hit = el("rect", { class: "hit", x: x(i) - step / 2, y: m.t, width: step, height: ih }, svg);
       hit.addEventListener("mouseenter", () => {
-        bandEl.classList.add("is-on");
-        const pct = goal[i] ? Math.round((actual[i] / goal[i]) * 100) : 0;
+        guide.setAttribute("x1", x(i)); guide.setAttribute("x2", x(i)); guide.classList.add("is-on");
+        dots[i]?.setAttribute("r", 6);
+        const has = i <= lastMonth;
+        const pct = goal[i] && has ? Math.round((actual[i] / goal[i]) * 100) + "% of goal" : "Not closed yet";
         tip.show(
-          `<strong>${label} ${YEAR}</strong><i style="background:var(--series-1)"></i>GCI ${fmtFull(actual[i])}<br>` +
-          `<i style="background:var(--series-2)"></i>Goal ${fmtFull(goal[i])}<br>${pct}% of goal`,
-          svg, cx, Math.min(y(actual[i]), y(goal[i])), W);
+          `<strong>${label} ${YEAR}</strong>` +
+          (has ? `<i style="background:var(--series-1)"></i>Actual ${fmtFull(actual[i])}<br>` : "") +
+          `<i style="background:var(--series-2)"></i>Goal ${fmtFull(goal[i])}<br>${pct}`,
+          svg, x(i), Math.min(has ? y(actual[i]) : Infinity, y(goal[i])), W);
       });
-      hit.addEventListener("mouseleave", () => { bandEl.classList.remove("is-on"); tip.hide(); });
+      hit.addEventListener("mouseleave", () => { guide.classList.remove("is-on"); dots[i]?.setAttribute("r", 4); tip.hide(); });
     });
 
-    document.getElementById("gci-sub").textContent =
-      `Closed GCI by month, ${YEAR}. Months outside "${periodLabels[state.period]}" are faded.`;
-    document.getElementById("table-gci").innerHTML =
+    $("#gci-sub").textContent = `Closed GCI by month, ${YEAR}. Shaded months fall in "${periodLabels[state.period]}".`;
+    $("#month-sub").textContent = `Closed GCI and seasonal goal by month, ${YEAR}`;
+    const table =
       `<table class="data-table"><thead><tr><th>Month</th><th class="num">GCI</th><th class="num">Goal</th><th class="num">% of goal</th></tr></thead><tbody>` +
       MONTHS.map((mo, i) => `<tr><td>${mo}</td><td class="num">${fmtFull(actual[i])}</td><td class="num">${fmtFull(goal[i])}</td><td class="num">${goal[i] ? Math.round((actual[i] / goal[i]) * 100) : 0}%</td></tr>`).join("") +
       `</tbody></table>`;
+    $("#table-gci").innerHTML = table;
+    $("#table-month").innerHTML = table;
   }
 
   // ---------------------------------------------------------------------------
   // Closings by lead source (horizontal bars, single series)
   // ---------------------------------------------------------------------------
   function renderSourceChart(v) {
-    const box = document.getElementById("chart-src");
+    const box = $("#chart-src");
     box.querySelector("svg")?.remove();
-    const rows = SOURCES.map(([name]) => {
-      const list = v.current.filter((t) => t.source === name);
-      return { name, count: list.length, gci: sum(list, gciOf) };
-    }).sort((a, b) => b.count - a.count);
+    const rows = sourceRows(v);
     const total = sum(rows, (r) => r.count) || 1;
 
-    const W = 340, rowH = 38, m = { t: 4, l: 0, r: 44 }, H = m.t + rows.length * rowH;
+    const W = 520, rowH = 46, m = { t: 4, l: 0, r: 48 }, H = m.t + rows.length * rowH;
     const max = Math.max(1, ...rows.map((r) => r.count));
     const iw = W - m.l - m.r;
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Closings by lead source" });
@@ -315,22 +477,24 @@
 
     rows.forEach((r, i) => {
       const y0 = m.t + i * rowH;
-      el("text", { x: m.l, y: y0 + 11 }, svg).textContent = r.name;
+      const lbl = el("text", { x: m.l, y: y0 + 13 }, svg);
+      lbl.textContent = r.name;
+      lbl.style.fill = "var(--ink-2)"; lbl.style.fontSize = "12px";
       const w = (r.count / max) * iw;
-      el("rect", { x: m.l, y: y0 + 17, width: iw, height: 12, rx: 4, fill: "var(--surface-2)" }, svg);
-      if (w > 0) el("path", { d: barPathH(m.l, y0 + 17, w, 12), fill: "var(--series-1)" }, svg);
-      const val = el("text", { x: W, y: y0 + 27, "text-anchor": "end", class: "tick" }, svg);
+      el("rect", { x: m.l, y: y0 + 20, width: iw, height: 14, rx: 7, fill: "var(--surface-2)" }, svg);
+      if (w > 0) el("path", { d: barPathH(m.l, y0 + 20, w, 14, 7), fill: "var(--series-1)" }, svg);
+      const val = el("text", { x: W, y: y0 + 32, "text-anchor": "end", class: "tick" }, svg);
       val.textContent = r.count;
-      val.style.fill = "var(--ink)";
+      val.style.fill = "var(--ink)"; val.style.fontSize = "12px";
       const hit = el("rect", { class: "hit", x: 0, y: y0, width: W, height: rowH }, svg);
       hit.addEventListener("mouseenter", () =>
-        tip.show(`<strong>${esc(r.name)}</strong>${r.count} closings · ${Math.round((r.count / total) * 100)}% of total<br>GCI ${fmtFull(r.gci)}`, svg, m.l + Math.max(w, 40) / 2, y0 + 14, W));
+        tip.show(`<strong>${esc(r.name)}</strong>${r.count} closings · ${Math.round((r.count / total) * 100)}% of total<br>GCI ${fmtFull(r.gci)}`, svg, m.l + Math.max(w, 60) / 2, y0 + 16, W));
       hit.addEventListener("mouseleave", tip.hide);
     });
 
-    document.getElementById("table-src").innerHTML =
-      `<table class="data-table"><thead><tr><th>Source</th><th class="num">Closings</th><th class="num">Share</th><th class="num">GCI</th></tr></thead><tbody>` +
-      rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${r.count}</td><td class="num">${Math.round((r.count / total) * 100)}%</td><td class="num">${fmtFull(r.gci)}</td></tr>`).join("") +
+    $("#table-src").innerHTML =
+      `<table class="data-table"><thead><tr><th>Source</th><th class="num">Closings</th><th class="num">Share</th><th class="num">GCI</th><th class="num">Avg. GCI</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${r.count}</td><td class="num">${Math.round((r.count / total) * 100)}%</td><td class="num">${fmtFull(r.gci)}</td><td class="num">${r.count ? fmtFull(r.gci / r.count) : "—"}</td></tr>`).join("") +
       `</tbody></table>`;
   }
 
@@ -338,23 +502,18 @@
   // Leaderboard (sortable)
   // ---------------------------------------------------------------------------
   function renderLeaderboard(v) {
-    const rows = v.agents.map((a) => {
-      const mine = v.current.filter((t) => t.agent === a.name);
-      const gci = sum(mine, gciOf);
-      const goal = goalForRange(a.goal, v.range);
-      return { name: a.name, office: a.office, units: mine.length, volume: sum(mine, (t) => t.price), gci, pace: goal ? gci / goal : 0 };
-    });
+    const rows = agentRows(v);
     const { sortKey: k, sortDir: dir } = state;
     rows.sort((a, b) => {
       const c = typeof a[k] === "string" ? a[k].localeCompare(b[k]) : a[k] - b[k];
       return dir === "asc" ? c : -c;
     });
 
-    document.querySelector("#leaderboard tbody").innerHTML = rows.map((r) => {
+    $("#leaderboard tbody").innerHTML = rows.map((r) => {
       const st = paceStatus(r.pace);
       const pct = Math.round(r.pace * 100);
       return `<tr>
-        <td>${esc(r.name)}</td><td>${esc(r.office)}</td>
+        <td><strong>${esc(r.name)}</strong></td><td>${esc(r.office)}</td>
         <td class="num">${r.units}</td><td class="num">${fmtMoney(r.volume)}</td><td class="num">${fmtFull(r.gci)}</td>
         <td><div class="progress"><div class="progress__track"><div class="progress__fill" style="width:${Math.min(pct, 100)}%"></div></div>
           <span class="status status--${st.cls}" title="${st.label}">${st.icon} ${pct}%</span></div></td>
@@ -377,28 +536,11 @@
   );
 
   // ---------------------------------------------------------------------------
-  // Pipeline
-  // ---------------------------------------------------------------------------
-  function renderPipeline(v) {
-    const stages = ["Active listing", "Under contract", "Clear to close"];
-    const rows = stages.map((s) => {
-      const list = v.open.filter((t) => t.stage === s);
-      return [s, list.length, sum(list, (t) => t.price), sum(list, gciOf)];
-    });
-    const tot = rows.reduce((a, r) => [a[0], a[1] + r[1], a[2] + r[2], a[3] + r[3]], ["Total pipeline", 0, 0, 0]);
-    const tr = (r, bold) => {
-      const b = (x) => (bold ? `<strong>${x}</strong>` : x);
-      return `<tr><td>${b(r[0])}</td><td class="num">${b(r[1])}</td><td class="num">${b(fmtMoney(r[2]))}</td><td class="num">${b(fmtFull(r[3]))}</td></tr>`;
-    };
-    document.querySelector("#pipeline tbody").innerHTML = rows.map((r) => tr(r)).join("") + tr(tot, true);
-  }
-
-  // ---------------------------------------------------------------------------
   // Transactions + CSV export
   // ---------------------------------------------------------------------------
   function renderTransactions(v) {
     const latest = [...v.current].sort((a, b) => b.date - a.date).slice(0, 10);
-    document.querySelector("#transactions tbody").innerHTML = latest.length
+    $("#transactions tbody").innerHTML = latest.length
       ? latest.map((t) => `<tr>
           <td>${fmtDate(t.date)}</td><td>${esc(t.address)}</td><td>${esc(t.agent)}</td>
           <td><span class="pill">${t.side}</span></td><td>${esc(t.source)}</td><td>${esc(t.office)}</td>
@@ -406,7 +548,7 @@
       : `<tr><td colspan="8">No closed transactions in this period.</td></tr>`;
   }
 
-  document.getElementById("export-csv").addEventListener("click", () => {
+  $("#export-csv").addEventListener("click", () => {
     const v = view();
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
     const lines = [["Date", "Property", "Agent", "Office", "Side", "Source", "Price", "GCI"].join(",")].concat(
@@ -420,22 +562,93 @@
   });
 
   // ---------------------------------------------------------------------------
-  // Wire up
+  // Render
   // ---------------------------------------------------------------------------
   function render() {
     const v = view();
-    document.getElementById("dash-subtitle").textContent =
+    const k = periodTotals(v);
+    $("#dash-subtitle").textContent =
       `${state.office === "all" ? "All offices" : state.office + " office"} · ${periodLabels[state.period]} · as of ${fmtDate(TODAY)}`;
-    renderKpis(v);
-    renderGciChart(v);
-    renderSourceChart(v);
-    renderLeaderboard(v);
+    renderCeoKpis(v, k);
+    renderCountdown(v);
     renderPipeline(v);
+    renderGciChart(v);
+    renderSalesKpis(v, k);
+    renderLeaderboard(v);
     renderTransactions(v);
+    renderLeadKpis(v, k);
+    renderSourceChart(v);
+    renderFinKpis(v, k);
   }
 
-  document.getElementById("f-period").addEventListener("change", (e) => { state.period = e.target.value; render(); });
-  document.getElementById("f-office").addEventListener("change", (e) => { state.office = e.target.value; render(); });
+  $("#f-period").addEventListener("change", (e) => { state.period = e.target.value; render(); });
+  $("#f-office").addEventListener("change", (e) => { state.office = e.target.value; render(); });
+
+  // ---------------------------------------------------------------------------
+  // Dashboard tabs (WAI-ARIA tabs; sidebar links and "Details" buttons switch them too)
+  // ---------------------------------------------------------------------------
+  const tabBtns = Array.from(document.querySelectorAll('[role="tab"]'));
+  const sideLinks = Array.from(document.querySelectorAll(".sidebar a[data-tab]"));
+
+  function selectTab(name, { focus = false, link = null } = {}) {
+    if (!TABS.includes(name)) name = "ceo";
+    tabBtns.forEach((b) => {
+      const on = b.dataset.tab === name;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
+      if (on && focus) b.focus();
+    });
+    const active = link || sideLinks.find((a) => a.dataset.tab === name && !a.dataset.target);
+    sideLinks.forEach((a) => a.classList.toggle("is-active", a === active));
+    history.replaceState(null, "", "#" + name);
+  }
+
+  tabBtns.forEach((b, i) => {
+    b.addEventListener("click", () => selectTab(b.dataset.tab));
+    b.addEventListener("keydown", (e) => {
+      const n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (n) selectTab(tabBtns[(i + n + tabBtns.length) % tabBtns.length].dataset.tab, { focus: true });
+    });
+  });
+  document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.goto)));
+
+  // ---------------------------------------------------------------------------
+  // Sidebar: collapse to an icon rail on desktop, off-canvas drawer on small screens
+  // ---------------------------------------------------------------------------
+  const app = $("#app"), sbBtn = $("#sidebar-toggle"), scrim = $("#scrim");
+  const small = window.matchMedia("(max-width: 960px)");
+
+  function syncSidebar() {
+    const open = small.matches ? app.classList.contains("is-open") : !app.classList.contains("is-collapsed");
+    sbBtn.setAttribute("aria-expanded", String(open));
+    sbBtn.setAttribute("aria-label", open ? (small.matches ? "Close menu" : "Collapse sidebar") : (small.matches ? "Open menu" : "Expand sidebar"));
+    scrim.hidden = !(small.matches && open);
+  }
+  function closeDrawer() { app.classList.remove("is-open"); syncSidebar(); }
+
+  if (localStorage.getItem("ht4u-sidebar") === "collapsed") app.classList.add("is-collapsed");
+  sbBtn.addEventListener("click", () => {
+    if (small.matches) app.classList.toggle("is-open");
+    else localStorage.setItem("ht4u-sidebar", app.classList.toggle("is-collapsed") ? "collapsed" : "open");
+    syncSidebar();
+  });
+  scrim.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && app.classList.contains("is-open")) { closeDrawer(); sbBtn.focus(); } });
+  small.addEventListener("change", () => { app.classList.remove("is-open"); syncSidebar(); });
+
+  sideLinks.forEach((a) =>
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      selectTab(a.dataset.tab, { link: a });
+      const target = a.dataset.target && document.getElementById(a.dataset.target);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+      if (small.matches) closeDrawer();
+    })
+  );
 
   render();
+  selectTab(location.hash.slice(1));
+  syncSidebar();
 })();

@@ -1,4 +1,4 @@
-// HT4U Analytics — shared site behavior (nav, tabs, pricing toggle, contact form)
+// HomeTeam4u — shared site behavior (nav, tabs, pricing toggle, contact form)
 (function () {
   "use strict";
 

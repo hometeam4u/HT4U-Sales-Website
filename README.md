@@ -1,4 +1,4 @@
-# HT4U Analytics — marketing site + demo dashboard
+# HomeTeam4u — marketing site + demo dashboard
 
 Static site (plain HTML/CSS/JS, no build step). Open `index.html` in a browser, or serve the folder:
 
@@ -11,17 +11,48 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 | File | What it is |
 |---|---|
 | `index.html` | Marketing homepage: hero, features, deep-dives, how it works, stats, solutions by role, testimonials, pricing, FAQ, contact form |
-| `dashboard.html` | Interactive demo dashboard: KPI tiles, monthly GCI vs. goal, lead-source chart, sortable agent leaderboard, pipeline, recent transactions, CSV export |
+| `dashboard.html` | Interactive demo dashboard in an app shell (collapsible sidebar, office switcher, period filter) with four tabs: **CEO** (goal-progress KPI cards, Goal/Gap countdown, pipeline snapshot, GCI actual vs. goal line chart), **Sales** (sortable agent leaderboard, recent transactions, CSV export), **Lead Gen** (closings by source) and **Financial** (pipeline, monthly GCI vs. goal) |
 | `css/styles.css` | Site-wide styles. Brand colors and fonts are tokens at the top in `:root` |
 | `css/dashboard.css` | Dashboard-only styles |
 | `js/main.js` | Mobile nav, tabs, pricing toggle, contact form validation |
 | `js/dashboard.js` | Seeded sample data and all dashboard rendering |
+| `team.html`, `js/team.js`, `css/team.css` | **Private team dashboard**: password sign-in, then real data from uploaded clarityNOW reports |
+| `api/` | Vercel serverless functions for the private dashboard (sign-in, reports). `api/_lib/` holds shared code and is not exposed |
+| `scripts/dev-server.js` | Local preview of the whole site including the private dashboard (not deployed) |
 
 ## Placeholders to replace
 
-- **Brand name**: "HT4U Analytics" in both HTML files. Logo files are in `assets/` (`logo.png` full logo, `logo-mark.png` / `logo-mark-white.png` house symbol, `favicon.png`), made from the official HomeTeam4u logo. Per the Brand Style Guide 2026, don't recolor, crop, rotate or add effects to them.
+- **Brand name**: "HomeTeam4u" appears in titles, header, footer and hero copy in both HTML files. Logo files are in `assets/` (`logo.png` full logo, `logo-mark.png` / `logo-mark-white.png` house symbol, `favicon.png`), made from the official HomeTeam4u logo. Per the Brand Style Guide 2026, don't recolor, crop, rotate or add effects to them.
 - **Brand styling**: colors, fonts and heading styles follow the HomeTeam4u Brand Style Guide 2026 (Montserrat, Monochromatic Blue palette). Tokens are in `:root` in `css/styles.css`.
 - **Customer logos, stats band, testimonials**: all placeholder copy in `index.html`.
 - **Pricing**: amounts are in `data-monthly` / `data-annual` attributes.
 - **Contact form**: validates in the browser only. Hook it up to a backend in `js/main.js` (see the `TODO`).
-- **Dashboard data**: replace `buildSampleData()` in `js/dashboard.js` with an API call that returns the same `agents` / `transactions` shapes (documented at the top of the file). `TODAY` is pinned to 2026-12-21 so the demo stays stable. Change it to `new Date()` when you use real data.
+- **Dashboard data**: replace `buildSampleData()` in `js/dashboard.js` with an API call that returns the same `agents` / `transactions` shapes (documented at the top of the file). `TODAY` is pinned to 2026-12-21 so the demo stays stable. Change it to `new Date()` when you use real data. Unit and volume goals are derived from each agent's GCI goal (`unitGoalFor`), and the Goal/Gap countdown assumes `LIST_TO_CLOSE_DAYS` (60) from taking a listing to closing it.
+
+## Private team dashboard (`/team.html`)
+
+Real numbers live here, not in `dashboard.html` (which stays a public demo on sample data).
+
+- Sign in with the **team** password to view, or the **admin** password to also upload and delete reports.
+- Admins export a report from clarityNOW (Excel or CSV) and upload it under **Manage data**. Uploading a report with the same name replaces it, which is how the numbers are refreshed. The file type is detected from its contents, so an export with the wrong extension still works.
+- The page shows whatever columns the report has: totals, a leaderboard and a sortable, searchable table with CSV export.
+- **Data is stored in a Redis database on Vercel, never in this repo.** The repo is public: do not commit exports. `.gitignore` blocks `.xlsx`, `.xls` and `.csv` files as a safety net.
+
+### One-time setup in Vercel
+
+1. **Storage**: project → **Storage** → **Create Database** → **Upstash for Redis** (free tier is fine) → connect it to this project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
+2. **Environment variables**: project → **Settings** → **Environment Variables**, add for Production and Preview:
+   - `TEAM_PASSWORD`: shared with the team, view only
+   - `ADMIN_PASSWORD`: for whoever uploads reports
+   - `SESSION_SECRET`: a long random string (at least 32 characters), e.g. from `openssl rand -base64 48`
+3. **Redeploy** so the functions pick up the new variables.
+
+Changing a password doesn't sign people out; changing `SESSION_SECRET` signs everyone out.
+
+### Preview locally
+
+```sh
+node scripts/dev-server.js   # then visit http://localhost:3000/team.html
+```
+
+Uses a local file in `.local-data/` (ignored by Git) instead of Redis. Passwords default to `team-local` / `admin-local`.
