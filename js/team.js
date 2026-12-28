@@ -18,7 +18,7 @@
   const fmtNum = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const fmtWhen = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-  const state = { role: null, reports: [], reportId: null, metric: null, sortCol: null, sortDir: "desc", search: "", showInactive: false, agent: "all", period: "ytd", goals: {}, mode: "generic", year: new Date().getFullYear() };
+  const state = { role: null, reports: [], reportId: null, metric: null, sortCol: null, sortDir: "desc", search: "", showInactive: false, agent: "all", period: "ytd", from: "", to: "", goals: {}, mode: "generic", year: new Date().getFullYear() };
   // Columns never shown on screen or in exports (client contact details)
   const PRIVATE_COL = /e-?mail|phone|mobile|cell/i;
 
@@ -185,7 +185,11 @@
         agents.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
       $("#f-agent").value = state.agent;
       $("#f-period").value = state.period;
-      const out = window.HT4UDeals.render({ report: r, map, goals: state.goals, agent: state.agent, period: state.period });
+      $("#f-dates").hidden = state.period !== "custom";
+      // Dials / contacts live in a separate activity report, if one was uploaded
+      const actReport = state.reports.find((x) => x !== r && window.HT4UDeals.activityMap(x));
+      const activity = actReport ? { report: actReport, map: window.HT4UDeals.activityMap(actReport) } : null;
+      const out = window.HT4UDeals.render({ report: r, map, goals: state.goals, agent: state.agent, period: state.period, from: state.from, to: state.to, activity });
       state.year = out.year;
       $("#meta").innerHTML = [esc(out.subtitle), ...reportMeta.slice(1)].join(" · ");
       renderTable();
@@ -205,7 +209,20 @@
   }
 
   $("#f-agent").addEventListener("change", (e) => { state.agent = e.target.value; render(); });
-  $("#f-period").addEventListener("change", (e) => { state.period = e.target.value; render(); });
+  const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  $("#f-period").addEventListener("change", (e) => {
+    state.period = e.target.value;
+    if (state.period === "custom" && !(state.from && state.to)) {
+      const now = new Date();
+      state.from = isoDay(new Date(now.getFullYear(), 0, 1));
+      state.to = isoDay(now);
+    }
+    $("#f-from").value = state.from;
+    $("#f-to").value = state.to;
+    render();
+  });
+  $("#f-from").addEventListener("change", (e) => { if (e.target.value) { state.from = e.target.value; render(); } });
+  $("#f-to").addEventListener("change", (e) => { if (e.target.value) { state.to = e.target.value; render(); } });
 
   function emptyState() {
     const admin = state.role === "admin";
@@ -267,6 +284,9 @@
       .filter((r) => typeof r[col.i] === "number" && r[col.i] > 0)
       .sort((x, y) => y[col.i] - x[col.i]);
     const max = ranked.length ? ranked[0][col.i] : 0;
+    $("#podium").innerHTML = ranked.length >= 2 && window.HT4UDeals
+      ? window.HT4UDeals.podium(ranked.map((r) => ({ name: String(r[a.label.i] ?? "—"), value: r[col.i] })), col.name, col.money ? fmtMoneyShort : fmtNum)
+      : "";
     $("#lb-sub").textContent = ranked.length
       ? `${ranked.length} of ${report.rows.length} ${a.label.name.toLowerCase()} have ${col.name.toLowerCase()} above zero. Hover a bar for every number.`
       : "";

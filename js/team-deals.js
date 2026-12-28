@@ -109,8 +109,12 @@
   const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 864e5);
   const $ = (s) => document.querySelector(s);
 
-  const periodLabels = { ytd: "Year to date", qtd: "Quarter to date", mtd: "Month to date", l90: "Last 90 days", l30: "Last 30 days" };
-  function periodRange(period, asOf) {
+  const periodLabels = { ytd: "Year to date", qtd: "Quarter to date", mtd: "Month to date", l90: "Last 90 days", l30: "Last 30 days", custom: "Custom dates" };
+  function periodRange(period, asOf, from, to) {
+    if (period === "custom" && from && to) {
+      const [a, b] = from <= to ? [from, to] : [to, from];
+      return { start: startOfDay(a), end: new Date(b.getFullYear(), b.getMonth(), b.getDate(), 23, 59, 59) };
+    }
     const y = asOf.getFullYear();
     let start;
     if (period === "qtd") start = new Date(y, Math.floor(asOf.getMonth() / 3) * 3, 1);
@@ -133,10 +137,10 @@
   // ---------------------------------------------------------------------------
   // State for the current render
   // ---------------------------------------------------------------------------
-  const sortState = { key: "gci", dir: "desc" };
+  const sortState = { key: "tVol", dir: "desc" };
   let ctx = null;
 
-  function view({ report, map, goals, agent, period }) {
+  function view({ report, map, goals, agent, period, from, to, activity }) {
     const all = parse(report, map);
     const deals = agent === "all" ? all : all.filter((d) => d.agent === agent);
     const closedAll = all.filter((d) => d.status === "closed" && d.close);
@@ -145,20 +149,27 @@
     // As-of date: today, unless the report only covers an earlier year
     const asOf = latest.getFullYear() && latest.getFullYear() < now.getFullYear() ? new Date(latest.getFullYear(), 11, 31) : now;
     const year = asOf.getFullYear();
-    const range = periodRange(period, asOf);
+    const fromD = date(from), toD = date(to);
+    if (period === "custom" && !(fromD && toD)) period = "ytd";
+    const range = periodRange(period, asOf, fromD, toD);
+    const label = period === "custom" ? `${fmtDate(range.start)} – ${fmtDate(range.end)}` : periodLabels[period];
     const closed = deals.filter((d) => d.status === "closed" && d.close);
+    const pending = deals.filter((d) => d.status === "pending");
     // Effective commission rate from closed deals that have GCI, used to estimate pending GCI
     const withGci = (agent === "all" ? closedAll : closed).filter((d) => d.gci > 0 && d.price > 0);
     const teamWithGci = closedAll.filter((d) => d.gci > 0 && d.price > 0);
     const rate = (sum(withGci, (d) => d.gci) / sum(withGci, (d) => d.price)) || (sum(teamWithGci, (d) => d.gci) / sum(teamWithGci, (d) => d.price)) || 0;
     const cycle = closed.filter((d) => d.contract && d.close >= d.contract).map((d) => daysBetween(d.contract, d.close)).sort((a, b) => a - b);
     return {
-      all, deals, agent, period, year, asOf, range, rate,
+      all, deals, agent, period, label, year, asOf, range, rate, activity: activity || null,
       goal: agent === "all" ? goals[year] || null : null,
       agents: [...new Set(all.map((d) => d.agent))].sort((a, b) => a.localeCompare(b)),
       current: closed.filter((d) => inRange(d.close, range)),
       thisYear: closed.filter((d) => d.close.getFullYear() === year),
-      pending: deals.filter((d) => d.status === "pending"),
+      pending,
+      // Pending deals counted alongside closings ("Pending/Closed", like clarityNOW): every deal
+      // pending today for a to-date period; for custom dates, those expected to close in the range
+      pendingScope: period === "custom" ? pending.filter((d) => inRange(d.close || d.contract, range)) : pending,
       failed: deals.filter((d) => d.status === "failed" && inRange(d.close || d.contract, range)),
       medianCycle: cycle.length ? cycle[Math.floor(cycle.length / 2)] : 30,
     };
@@ -177,7 +188,7 @@
   // KPI cards
   // ---------------------------------------------------------------------------
   function kpiCard(v, { title, icon, value, goal, actual, goalFmt, foot = "" }) {
-    const eyebrow = `${v.year} · ${periodLabels[v.period]}`;
+    const eyebrow = v.period === "custom" ? v.label : `${v.year} · ${v.label}`;
     let body = `<div class="kpi__foot">${foot}</div>`;
     if (goal) {
       const p = actual / goal;
@@ -198,11 +209,21 @@
   const muted = (s) => `<span class="muted">${s}</span>`;
   const noGoal = (v) => muted(v.agent === "all" ? "No goal set" : "Goals are team-wide");
 
+  // Pending/Closed units and volume cards (clarityNOW's CEO dashboard), shared with the meeting view
+  function pcCards(v, k) {
+    const g = v.goal || {};
+    const pu = v.pendingScope.length, pv = sum(v.pendingScope, (d) => d.price);
+    const split = (c, p) => muted(`${c} closed · ${p} pending`);
+    return [
+      kpiCard(v, { title: "Pending/Closed Units", icon: "home", value: (k.units + pu).toLocaleString(), actual: k.units + pu, goal: goalShare(g.units, v.range), goalFmt: Math.round(goalShare(g.units, v.range) || 0).toLocaleString(), foot: g.units ? split(k.units.toLocaleString(), pu) : `${split(k.units.toLocaleString(), pu)}${noGoal(v)}` }),
+      kpiCard(v, { title: "Pending/Closed Volume", icon: "chart", value: fmtBig(k.vol + pv), actual: k.vol + pv, goal: goalShare(g.volume, v.range), goalFmt: fmtBig(goalShare(g.volume, v.range) || 0), foot: g.volume ? split(fmtBig(k.vol), fmtBig(pv)) : `${split(fmtBig(k.vol), fmtBig(pv))}${noGoal(v)}` }),
+    ];
+  }
+
   function renderCeoKpis(v, k) {
     const g = v.goal || {};
     $("#d-kpis-ceo").innerHTML = [
-      kpiCard(v, { title: "Closed Units", icon: "home", value: k.units.toLocaleString(), actual: k.units, goal: goalShare(g.units, v.range), goalFmt: Math.round(goalShare(g.units, v.range) || 0).toLocaleString(), foot: g.units ? "" : noGoal(v) }),
-      kpiCard(v, { title: "Closed Volume", icon: "chart", value: fmtBig(k.vol), actual: k.vol, goal: goalShare(g.volume, v.range), goalFmt: fmtBig(goalShare(g.volume, v.range) || 0), foot: g.volume ? "" : noGoal(v) }),
+      ...pcCards(v, k),
       kpiCard(v, { title: "Closed GCI", icon: "dollar-circle", value: fmtBig(k.gci), actual: k.gci, goal: goalShare(g.gci, v.range), goalFmt: fmtBig(goalShare(g.gci, v.range) || 0), foot: g.gci ? "" : noGoal(v) }),
     ].join("");
   }
@@ -439,19 +460,33 @@
       hit.addEventListener("mouseleave", () => { guide.classList.remove("is-on"); dots[i]?.setAttribute("r", 4); tip.hide(); });
     });
 
-    $("#d-gci-sub").textContent = `Closed GCI by month, ${v.year}${v.agent === "all" ? "" : " · " + v.agent}. Shaded months fall in "${periodLabels[v.period]}".`;
+    $("#d-gci-sub").textContent = `Closed GCI by month, ${v.year}${v.agent === "all" ? "" : " · " + v.agent}. Shaded months fall in "${v.label}".`;
     $("#d-table-gci").innerHTML =
       `<table class="data-table"><thead><tr><th>Month</th><th class="num">Deals</th><th class="num">GCI</th>${goal ? '<th class="num">Goal</th><th class="num">% of goal</th>' : ""}</tr></thead><tbody>` +
       MONTHS.map((n, i) => `<tr><td>${n}</td><td class="num">${mo[i].units}</td><td class="num">${fmtFull(actual[i])}</td>${goal ? `<td class="num">${fmtFull(goal[i])}</td><td class="num">${pct(actual[i], goal[i])}%</td>` : ""}</tr>`).join("") +
       `</tbody></table>`;
 
-    // Financial tab: full monthly results
-    $("#d-month-sub").textContent = `Closed deals by month, ${v.year}${v.agent === "all" ? "" : " · " + v.agent}`;
-    const t = totals(v.thisYear);
+    renderMonthlySummary(v, mo);
+  }
+
+  // Financial tab: clarityNOW's "CEO Summary" monthly table. Pendings are deals pending today,
+  // in the month they're expected to close. Cost of sale (COS) is GCI minus gross profit.
+  function renderMonthlySummary(v, mo) {
+    const pend = MONTHS.map((_, i) => v.pending.filter((d) => d.close && d.close.getFullYear() === v.year && d.close.getMonth() === i));
+    const rows = MONTHS.map((n, i) => ({
+      n, cur: v.year === new Date().getFullYear() && i === new Date().getMonth(),
+      units: mo[i].units, pUnits: pend[i].length, vol: mo[i].vol, pVol: sum(pend[i], (d) => d.price),
+      gci: mo[i].gci, pGci: sum(pend[i], (d) => estGci(d, v)), cos: mo[i].gci - mo[i].profit, profit: mo[i].profit,
+    }));
+    const t = rows.reduce((a, r) => { for (const k in r) if (typeof r[k] === "number") a[k] = (a[k] || 0) + r[k]; return a; }, {});
+    const cells = (r, b = (x) => x) =>
+      `<td class="num">${b(r.units)}</td><td class="num">${b(r.pUnits)}</td><td class="num">${b(fmtFull(r.vol))}</td><td class="num">${b(fmtFull(r.pVol))}</td>` +
+      `<td class="num">${b(fmtFull(r.gci))}</td><td class="num">${b(fmtFull(r.pGci))}</td><td class="num">${b(fmtFull(r.cos))}</td><td class="num">${b(fmtFull(r.profit))}</td>`;
+    $("#d-month-sub").textContent = `${v.year}${v.agent === "all" ? "" : " · " + v.agent}. Current month highlighted. Pendings sit in the month they're expected to close; pending GCI is estimated at the ${(v.rate * 100).toFixed(2)}% average rate. COS is cost of sale (GCI minus gross profit).`;
     $("#d-table-month").innerHTML =
-      `<table class="data-table"><thead><tr><th>Month</th><th class="num">Units</th><th class="num">Volume</th><th class="num">GCI</th><th class="num">Gross profit</th><th class="num">Fees</th></tr></thead><tbody>` +
-      MONTHS.map((n, i) => `<tr><td>${n}</td><td class="num">${mo[i].units}</td><td class="num">${fmtMoney(mo[i].vol)}</td><td class="num">${fmtFull(mo[i].gci)}</td><td class="num">${fmtFull(mo[i].profit)}</td><td class="num">${fmtFull(mo[i].fees)}</td></tr>`).join("") +
-      `<tr><td><strong>Total</strong></td><td class="num"><strong>${t.units}</strong></td><td class="num"><strong>${fmtMoney(t.vol)}</strong></td><td class="num"><strong>${fmtFull(t.gci)}</strong></td><td class="num"><strong>${fmtFull(t.profit)}</strong></td><td class="num"><strong>${fmtFull(t.fees)}</strong></td></tr>` +
+      `<table class="data-table summary-table"><thead><tr><th>Month</th><th class="num">Closings</th><th class="num">Pendings</th><th class="num">Closed volume</th><th class="num">Pending volume</th><th class="num">Closed GCI</th><th class="num">Est. pending GCI</th><th class="num">COS</th><th class="num">Gross profit</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr${r.cur ? ' class="is-current"' : ""}><td>${r.n}${r.cur ? ' <span class="sr-only">(current month)</span>' : ""}</td>${cells(r)}</tr>`).join("") +
+      `<tr class="is-total"><td><strong>Totals</strong></td>${cells(t, (x) => `<strong>${x}</strong>`)}</tr>` +
       `</tbody></table>`;
   }
 
@@ -468,11 +503,27 @@
     return [...by.values()].sort((a, b) => b.count - a.count || b.gci - a.gci);
   }
 
+  // Sale type filter for the lead source views ("Buyer" / "Listing" / all)
+  const leadState = { saleType: "all" };
+  const saleTypeOk = (d) => leadState.saleType === "all" || d.side === leadState.saleType || (d.side === "Dual" && leadState.saleType !== "all");
+
+  // clarityNOW's Team Lead Source Report: pending, closed and total per source
+  function sourceReport(v) {
+    const by = new Map();
+    const row = (name) => by.get(name) || by.set(name, { name, pUnits: 0, pGci: 0, cUnits: 0, cGci: 0, cProfit: 0 }).get(name);
+    for (const d of v.current.filter(saleTypeOk)) { const r = row(d.source); r.cUnits++; r.cGci += d.gci; r.cProfit += d.profit; }
+    for (const d of v.pendingScope.filter(saleTypeOk)) { const r = row(d.source); r.pUnits++; r.pGci += estGci(d, v); }
+    return [...by.values()].map((r) => ({ ...r, tUnits: r.pUnits + r.cUnits, tGci: r.pGci + r.cGci }))
+      .sort((a, b) => b.tUnits - a.tUnits || b.tGci - a.tGci);
+  }
+
   function renderSources(v) {
     const box = $("#d-chart-src");
     box.querySelector("svg")?.remove();
     box.querySelector(".note")?.remove();
-    const all = sourceRows(v.current);
+    const typeLabel = { all: "", Buyer: "buyer-side ", Listing: "seller-side " }[leadState.saleType];
+    $("#d-src-sub").textContent = `Closed ${typeLabel}deals in the selected period`;
+    const all = sourceRows(v.current.filter(saleTypeOk));
     const total = sum(all, (r) => r.count) || 1;
     // Chart: top 9 named sources + everything else as "Other"
     const named = all.filter((r) => r.name !== "Not specified");
@@ -505,11 +556,17 @@
       });
     }
 
+    const rep = sourceReport(v);
+    const tot = rep.reduce((a, r) => { for (const k in r) if (typeof r[k] === "number") a[k] = (a[k] || 0) + r[k]; return a; }, {});
+    const cells = (r, b = (x) => x) =>
+      `<td class="num">${b(r.pUnits || 0)}</td><td class="num">${b(fmtFull(r.pGci || 0))}</td><td class="num">${b(r.cUnits || 0)}</td><td class="num">${b(fmtFull(r.cGci || 0))}</td>` +
+      `<td class="num">${b(fmtFull(r.cProfit || 0))}</td><td class="num">${b(r.tUnits || 0)}</td><td class="num">${b(fmtFull(r.tGci || 0))}</td>`;
     $("#d-table-src").innerHTML =
-      `<table class="data-table"><thead><tr><th>Source</th><th class="num">Closings</th><th class="num">Share</th><th class="num">Volume</th><th class="num">GCI</th><th class="num">Avg. GCI</th></tr></thead><tbody>` +
-      (all.length
-        ? all.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${r.count}</td><td class="num">${pct(r.count, total)}%</td><td class="num">${fmtMoney(r.vol)}</td><td class="num">${fmtFull(r.gci)}</td><td class="num">${fmtFull(r.gci / r.count)}</td></tr>`).join("")
-        : `<tr><td colspan="6">No closings in this period.</td></tr>`) +
+      `<table class="data-table"><thead><tr><th>Source</th><th class="num">Pending units</th><th class="num">Est. pending GCI</th><th class="num">Closed units</th><th class="num">Closed GCI</th><th class="num">Closed gross profit</th><th class="num">Total units</th><th class="num">Total GCI</th></tr></thead><tbody>` +
+      (rep.length
+        ? rep.map((r) => `<tr><td>${r.name === "Not specified" ? "<strong>No source</strong>" : esc(r.name)}</td>${cells(r)}</tr>`).join("") +
+          `<tr class="is-total"><td><strong>Totals</strong></td>${cells(tot, (x) => `<strong>${x}</strong>`)}</tr>`
+        : `<tr><td colspan="8">No pending or closed deals in this period.</td></tr>`) +
       `</tbody></table>`;
 
     const partners = (key, label) => {
@@ -532,45 +589,186 @@
   // ---------------------------------------------------------------------------
   // Leaderboard & recent transactions
   // ---------------------------------------------------------------------------
+  // Sales Leader List rows (clarityNOW: Reports → Leaderboards → Sales Leaderboard)
   function agentRows(v) {
-    const names = new Set([...v.current.map((d) => d.agent), ...v.pending.map((d) => d.agent)]);
-    const teamGci = sum(v.current, (d) => d.gci) || 1;
+    const names = new Set([...v.current.map((d) => d.agent), ...v.pendingScope.map((d) => d.agent)]);
     return [...names].map((name) => {
       const mine = v.current.filter((d) => d.agent === name);
-      const t = totals(mine);
+      const pend = v.pendingScope.filter((d) => d.agent === name);
+      const pVol = sum(pend, (d) => d.price), cVol = sum(mine, (d) => d.price);
       return {
-        name, units: t.units, volume: t.vol, gci: t.gci, profit: t.profit,
-        buyer: mine.filter((d) => d.side === "Buyer").length,
-        listing: mine.filter((d) => d.side === "Listing").length,
-        pending: v.pending.filter((d) => d.agent === name).length,
-        share: t.gci / teamGci,
+        name, pUnits: pend.length, pVol, cUnits: mine.length, cVol,
+        tUnits: pend.length + mine.length, tVol: pVol + cVol, gci: sum(mine, (d) => d.gci),
       };
     });
   }
+  const sortRows = (rows, k, dir) => rows.sort((a, b) => {
+    const c = typeof a[k] === "string" ? a[k].localeCompare(b[k]) : a[k] - b[k] || a.name.localeCompare(b.name);
+    return dir === "asc" ? c : -c;
+  });
+  const lbCells = (r, f = fmtFull) =>
+    `<td class="num">${r.pUnits}</td><td class="num">${f(r.pVol)}</td><td class="num">${r.cUnits}</td><td class="num">${f(r.cVol)}</td>` +
+    `<td class="num"><strong>${r.tUnits}</strong></td><td class="num"><strong>${f(r.tVol)}</strong></td>`;
 
   function renderLeaderboard(v) {
-    const rows = agentRows(v);
-    const { key: k, dir } = sortState;
-    rows.sort((a, b) => {
-      const c = typeof a[k] === "string" ? a[k].localeCompare(b[k]) : a[k] - b[k];
-      return dir === "asc" ? c : -c;
-    });
-    const maxShare = Math.max(0.0001, ...rows.map((r) => r.share));
+    const rows = sortRows(agentRows(v), sortState.key, sortState.dir);
     $("#d-leaderboard tbody").innerHTML = rows.length
-      ? rows.map((r) => `<tr>
-          <td><strong>${esc(r.name)}</strong></td>
-          <td class="num">${r.units}</td><td class="num">${r.buyer}</td><td class="num">${r.listing}</td>
-          <td class="num">${fmtMoney(r.volume)}</td><td class="num">${fmtFull(r.gci)}</td><td class="num">${fmtFull(r.profit)}</td>
-          <td class="num">${r.pending}</td>
-          <td><div class="progress"><div class="progress__track"><div class="progress__fill" style="width:${(r.share / maxShare) * 100}%"></div></div>
-            <span class="muted">${(r.share * 100).toFixed(1)}%</span></div></td>
-        </tr>`).join("")
+      ? rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="who">${avatar(r.name)}<strong>${esc(r.name)}</strong></td>${lbCells(r)}<td class="num">${fmtFull(r.gci)}</td></tr>`).join("")
       : `<tr><td colspan="9">No closed or pending deals in this period.</td></tr>`;
     document.querySelectorAll("#d-leaderboard th").forEach((th) => {
-      if (th.dataset.key === k) th.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending");
+      if (th.dataset.key === sortState.key) th.setAttribute("aria-sort", sortState.dir === "asc" ? "ascending" : "descending");
       else th.removeAttribute("aria-sort");
     });
-    $("#d-lb-sub").textContent = `${rows.length} agents with closed deals in the period or deals pending now. Click a column header to sort.`;
+    $("#d-lb-sub").textContent = `${rows.length} agents. Closed deals in ${v.period === "custom" ? "these dates" : "the selected period"}; pending ${v.period === "custom" ? "deals expected to close in these dates" : "deals as of today"}. Pick custom dates above for trip or bonus windows. Click a column header to sort.`;
+    renderPodium(v);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Top 3 podiums (clarityNOW leaderboards). Initials stand in for photos.
+  // ---------------------------------------------------------------------------
+  const initials = (name) => String(name).split(/[\s-]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const avatar = (name) => `<span class="mini-avatar" aria-hidden="true">${esc(initials(name))}</span>`;
+
+  function podium(items, metricLabel, fmt = (n) => n.toLocaleString("en-US")) {
+    const places = ["1st", "2nd", "3rd"];
+    if (!items.length) return `<p class="note">No one to rank yet.</p>`;
+    return `<ol class="podium">${items.slice(0, 3).map((it, i) => `
+      <li class="podium__item podium__item--${i + 1}">
+        <div class="podium__band"><span class="podium__place">${places[i]}</span><span class="podium__avatar" aria-hidden="true">${esc(initials(it.name))}</span></div>
+        <div class="podium__body"><strong class="podium__name">${esc(it.name)}</strong><small>${esc(metricLabel)}</small><b class="podium__value">${fmt(it.value)}</b></div>
+      </li>`).join("")}</ol>`;
+  }
+
+  const PODIUM_METRICS = {
+    tVol: ["Total volume", fmtFull], tUnits: ["Total units", (n) => n.toLocaleString()],
+    cVol: ["Closed volume", fmtFull], cUnits: ["Closed units", (n) => n.toLocaleString()], gci: ["Closed GCI", fmtFull],
+  };
+  const podiumState = { metric: "tVol" };
+  function renderPodium(v) {
+    const [label, fmt] = PODIUM_METRICS[podiumState.metric];
+    const rows = sortRows(agentRows(v), podiumState.metric, "desc").filter((r) => r[podiumState.metric] > 0);
+    $("#d-podium").innerHTML = podium(rows.map((r) => ({ name: r.name, value: r[podiumState.metric] })), label, fmt);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Quarterly production (clarityNOW: Reports → Agent Production → Quarterly)
+  // ---------------------------------------------------------------------------
+  function renderQuarterly(v) {
+    const q = (d) => Math.floor(d.getMonth() / 3);
+    const rows = [0, 1, 2, 3].map((i) => {
+      const c = v.thisYear.filter((d) => q(d.close) === i);
+      const p = v.pending.filter((d) => d.close && d.close.getFullYear() === v.year && q(d.close) === i);
+      const t = totals(c);
+      return { n: `Q${i + 1}`, cUnits: t.units, pUnits: p.length, avg: t.units ? t.vol / t.units : 0, cVol: t.vol, cGci: t.gci, company: t.profit, pVol: sum(p, (d) => d.price), pGci: sum(p, (d) => estGci(d, v)) };
+    });
+    const t = rows.reduce((a, r) => { for (const k in r) if (typeof r[k] === "number") a[k] = (a[k] || 0) + r[k]; return a; }, {});
+    t.avg = t.cUnits ? t.cVol / t.cUnits : 0;
+    const cells = (r, b = (x) => x) =>
+      `<td class="num">${b(r.cUnits)}</td><td class="num">${b(r.pUnits)}</td><td class="num">${b(fmtFull(r.avg))}</td><td class="num">${b(fmtFull(r.cVol))}</td>` +
+      `<td class="num">${b(fmtFull(r.cGci))}</td><td class="num">${b(fmtFull(r.company))}</td><td class="num">${b(fmtFull(r.pVol))}</td><td class="num">${b(fmtFull(r.pGci))}</td>`;
+    const cur = v.year === new Date().getFullYear() ? Math.floor(new Date().getMonth() / 3) : -1;
+    $("#d-quarter-sub").textContent = `${v.agent === "all" ? "Whole team" : v.agent}, ${v.year}. Pendings sit in the quarter they're expected to close. Company GCI is gross profit.`;
+    $("#d-table-quarter").innerHTML =
+      `<table class="data-table summary-table"><thead><tr><th>Quarter</th><th class="num">Units closed</th><th class="num">Units pending</th><th class="num">Avg. sale price</th><th class="num">Closed volume</th><th class="num">Closed GCI</th><th class="num">Company GCI</th><th class="num">Pending volume</th><th class="num">Est. pending GCI</th></tr></thead><tbody>` +
+      rows.map((r, i) => `<tr${i === cur ? ' class="is-current"' : ""}><td>${r.n}</td>${cells(r)}</tr>`).join("") +
+      `<tr class="is-total"><td><strong>Totals</strong></td>${cells(t, (x) => `<strong>${x}</strong>`)}</tr></tbody></table>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Activity (dials, contacts, appointments) from a separate uploaded report,
+  // e.g. clarityNOW's Lead Gen "Agent Performance" table. Not in the transactions export.
+  // ---------------------------------------------------------------------------
+  const ACTIVITY = {
+    dials: ["Dials", /dial/],
+    contacts: ["Contacts", /^contacts?\b(?!.*rate)|contacts? made/],
+    lset: ["Listing appts set", /^l\.?\s*set$|listing appt.*set/],
+    lheld: ["Listing appts held", /^l\.?\s*held$|listing appt.*held/],
+    ltaken: ["Listings taken", /^l\.?\s*taken$|listings? (taken|signed)/],
+    lsold: ["Listings sold", /^l\.?\s*sold$|listings? sold/],
+    bset: ["Buyer appts set", /^b\.?\s*set$|buyer appt.*set/],
+    bheld: ["Buyer appts held", /^b\.?\s*held$|buyer appt.*held/],
+    bsigned: ["Buyers signed", /^b\.?\s*signed$|buyers? signed/],
+  };
+  const SHORT = { dials: "Dials", contacts: "Contacts", lset: "L. Set", lheld: "L. Held", ltaken: "L. Taken", lsold: "L. Sold", bset: "B. Set", bheld: "B. Held", bsigned: "B. Signed" };
+  function activityMap(report) {
+    const heads = report.headers.map((h) => String(h).trim().toLowerCase());
+    const map = {};
+    for (const [k, [, re]] of Object.entries(ACTIVITY)) {
+      const i = heads.findIndex((h, j) => re.test(h) && !Object.values(map).includes(j));
+      if (i >= 0) map[k] = i;
+    }
+    if (map.dials === undefined && map.contacts === undefined) return null;
+    const used = Object.values(map);
+    let name = heads.findIndex((h, j) => !used.includes(j) && /^agent$|agent name|team member|^name$|^user$/.test(h));
+    if (name < 0) name = heads.findIndex((h, j) => !used.includes(j) && report.rows.some((r) => typeof r[j] === "string" && r[j].trim()));
+    if (name < 0) return null;
+    map.name = name;
+    return map;
+  }
+  function activityRows(act) {
+    const n = (r, k) => (act.map[k] === undefined ? 0 : money(r[act.map[k]]));
+    return act.report.rows
+      .filter((r) => text(r[act.map.name]))
+      .map((r) => { const o = { name: text(r[act.map.name]) }; for (const k of Object.keys(ACTIVITY)) o[k] = n(r, k); return o; });
+  }
+  const has = (act, k) => act.map[k] !== undefined;
+
+  function renderActivity(v) {
+    const box = $("#d-activity");
+    const act = v.activity;
+    if (!act) {
+      box.innerHTML = `<section class="card note-card"><svg class="card__icon card__icon--accent" aria-hidden="true"><use href="#i-phone"/></svg>
+        <div><h2>Dials, contacts and appointments</h2>
+        <p>These aren't in the transactions export. To show them here and on the meeting screen, upload clarityNOW's agent activity table (Dashboard → Lead Gen → Agent Performance) as its own report, with columns like <b>Dials</b>, <b>Contacts</b>, <b>L. Set</b>, <b>B. Signed</b>.</p></div></section>`;
+      return;
+    }
+    let rows = activityRows(act);
+    if (v.agent !== "all") rows = rows.filter((r) => r.name === v.agent);
+    const tot = (k) => sum(rows, (r) => r[k]);
+    const per = esc(act.report.period || act.report.name);
+    const tiles = [];
+    const tileHtml = (title, icon, value, foot) => `<section class="card kpi"><div class="kpi__top"><div><div class="kpi__eyebrow">${per}</div><h2 class="kpi__title">${title}</h2></div><svg class="card__icon" aria-hidden="true"><use href="#i-${icon}"/></svg></div><div class="kpi__value">${value}</div><div class="kpi__foot">${foot}</div></section>`;
+    if (has(act, "dials")) tiles.push(tileHtml("Dials", "phone", tot("dials").toLocaleString(), muted(`${rows.filter((r) => r.dials > 0).length} agents dialing`)));
+    if (has(act, "contacts")) tiles.push(tileHtml("Contacts", "users", tot("contacts").toLocaleString(), muted(has(act, "dials") ? `${tot("dials") ? ((tot("contacts") / tot("dials")) * 100).toFixed(1) : 0}% contact rate` : "")));
+    if (has(act, "lset") || has(act, "bset")) tiles.push(tileHtml("Appts Set", "calendar", (tot("bset") + tot("lset")).toLocaleString(), muted(`${tot("bset")} buyers · ${tot("lset")} listings`)));
+    if (has(act, "lheld") || has(act, "bheld")) tiles.push(tileHtml("Appts Held", "calendar", (tot("bheld") + tot("lheld")).toLocaleString(), muted(`${tot("bheld")} buyers · ${tot("lheld")} listings`)));
+    if (has(act, "bsigned")) tiles.push(tileHtml("Buyers Signed", "handshake", tot("bsigned").toLocaleString(), ""));
+    if (has(act, "ltaken")) tiles.push(tileHtml("Listings Taken", "home", tot("ltaken").toLocaleString(), ""));
+
+    const cols = Object.keys(ACTIVITY).filter((k) => has(act, k));
+    const sortKey = has(act, "dials") ? "dials" : "contacts";
+    const sorted = [...rows].sort((a, b) => b[sortKey] - a[sortKey]);
+    box.innerHTML =
+      `<div class="kpis">${tiles.join("")}</div>` +
+      `<div class="grid grid--even">${["dials", "contacts"].filter((k) => has(act, k)).map((k) => `
+        <section class="card"><div class="card__head"><div><h2>${k === "dials" ? "Dials Made" : "Contacts Made"}</h2><p class="card__sub">Top 3 · ${per}</p></div></div>
+        ${podium(activityTop(rows, k), k === "dials" ? "Dials made" : "Contacts made")}</section>`).join("")}</div>` +
+      `<section class="card"><div class="card__head"><div><h2>Agent Performance</h2><p class="card__sub">From the "${esc(act.report.name)}" report · ${per}</p></div></div>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th>Agent</th>${cols.map((k) => `<th class="num" title="${ACTIVITY[k][0]}">${SHORT[k]}</th>`).join("")}</tr></thead><tbody>` +
+      (sorted.length ? sorted.map((r) => `<tr><td class="who">${avatar(r.name)}${esc(r.name)}</td>${cols.map((k) => `<td class="num">${r[k].toLocaleString()}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${cols.length + 1}">No activity for this agent in the report.</td></tr>`) +
+      `</tbody></table></div></section>`;
+  }
+  const activityTop = (rows, k) => [...rows].filter((r) => r[k] > 0).sort((a, b) => b[k] - a[k]).map((r) => ({ name: r.name, value: r[k] }));
+
+  // ---------------------------------------------------------------------------
+  // Team meeting screen: one page to put up on Wednesdays
+  // ---------------------------------------------------------------------------
+  function renderMeeting(v, k) {
+    $("#d-meet-sub").textContent = `${v.agent === "all" ? "Whole team" : v.agent} · ${v.label} · as of ${fmtDate(v.asOf)}`;
+    $("#d-meet-kpis").innerHTML = pcCards(v, k).join("");
+    const rows = sortRows(agentRows(v), "tVol", "desc").slice(0, 10);
+    $("#d-meet-lb").innerHTML = `<table class="data-table meet-table"><thead><tr><th>#</th><th>Team member</th><th class="num">Pending units</th><th class="num">Pending volume</th><th class="num">Closed units</th><th class="num">Closed volume</th><th class="num">Total units</th><th class="num">Total volume</th></tr></thead><tbody>` +
+      (rows.length ? rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="who">${avatar(r.name)}${esc(r.name)}</td>${lbCells(r, fmtMoney)}</tr>`).join("") : `<tr><td colspan="8">No deals in this period.</td></tr>`) +
+      `</tbody></table>`;
+    const act = v.activity;
+    const boards = act
+      ? ["dials", "contacts"].filter((x) => has(act, x)).map((x) => [x === "dials" ? "Dials Made" : "Contacts Made", podium(activityTop(activityRows(act), x), x === "dials" ? "Dials made" : "Contacts made"), act.report.period || act.report.name])
+      : [["Top Closed Volume", "cVol"], ["Top Closed Units", "cUnits"]].map(([t, m]) => {
+          const [label, fmt] = PODIUM_METRICS[m];
+          return [t, podium(sortRows(agentRows(v), m, "desc").filter((r) => r[m] > 0).map((r) => ({ name: r.name, value: r[m] })), label, fmt), v.label];
+        });
+    $("#d-meet-boards").innerHTML = boards.map(([t, html, per]) => `<section class="meet-board"><h2>${esc(t)} <small>${esc(per)}</small></h2>${html}</section>`).join("");
   }
 
   function renderTransactions(v) {
@@ -614,6 +812,16 @@
       })
     );
     $("#d-export-csv").addEventListener("click", exportCsv);
+    $("#d-f-podium").addEventListener("change", (e) => { podiumState.metric = e.target.value; if (ctx) renderPodium(ctx); });
+    $("#d-f-saletype").addEventListener("change", (e) => { leadState.saleType = e.target.value; if (ctx) renderSources(ctx); });
+    $("#d-meet-full").addEventListener("click", () => {
+      const panel = $("#panel-meeting");
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (panel.requestFullscreen) panel.requestFullscreen().catch(() => {});
+    });
+    document.addEventListener("fullscreenchange", () => {
+      $("#d-meet-full").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+    });
   }
 
   function render(opts) {
@@ -627,13 +835,16 @@
     renderGciChart(v);
     renderSalesKpis(v, k);
     renderLeaderboard(v);
+    renderQuarterly(v);
     renderTransactions(v);
+    renderActivity(v);
     renderLeadKpis(v, k);
     renderSources(v);
     renderFinKpis(v, k);
+    renderMeeting(v, k);
     return {
       agents: v.agents,
-      subtitle: `${v.agent === "all" ? "All agents" : v.agent} · ${periodLabels[v.period]} · as of ${fmtDate(v.asOf)}`,
+      subtitle: `${v.agent === "all" ? "All agents" : v.agent} · ${v.label} · as of ${fmtDate(v.asOf)}`,
       year: v.year,
     };
   }
@@ -643,5 +854,5 @@
     return [...new Set(parse(report, map).map((d) => d.agent))].sort((a, b) => a.localeCompare(b));
   }
 
-  window.HT4UDeals = { detect, render, agents };
+  window.HT4UDeals = { detect, render, agents, activityMap, podium };
 })();
