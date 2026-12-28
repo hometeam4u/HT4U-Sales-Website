@@ -11,9 +11,9 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 | File | What it is |
 |---|---|
 | `index.html` | Marketing homepage: hero, features, deep-dives, how it works, stats, solutions by role, testimonials, pricing, FAQ, contact form |
-| `dashboard.html` | Interactive demo dashboard in an app shell (collapsible sidebar, office switcher, period filter) with four tabs: **CEO** (goal-progress KPI cards, Goal/Gap countdown, pipeline snapshot, GCI actual vs. goal line chart), **Sales** (sortable agent leaderboard, recent transactions, CSV export), **Lead Gen** (closings by source) and **Financial** (pipeline, monthly GCI vs. goal) |
+| `dashboard.html` | Interactive demo dashboard in an app shell (collapsible sidebar, office switcher, period filter with custom dates) with five tabs, laid out like clarityNOW's leaderboards: **CEO** (Pending/Closed units and volume with goal progress, Goal/Gap countdown, pipeline snapshot, GCI actual vs. goal line chart), **Sales** (Top 3 podium, sortable Sales Leader List with goal pace, Quarterly Production, recent transactions, CSV export), **Lead Gen** (14/30-day dials, contacts and appointments vs. the prior period, Dials/Contacts Made podiums, Agent Performance, Lead Source Report by buyer or seller side), **Financial** (Monthly Summary with COS and gross profit, pipeline) and **Meeting** (one full-screen page for the weekly team meeting) |
 | `css/styles.css` | Site-wide styles. Brand colors and fonts are tokens at the top in `:root` |
-| `css/dashboard.css` | Dashboard-only styles |
+| `css/dashboard.css` | Dashboard styles, shared by the demo and the private team dashboard (podiums, summary tables, meeting screen) |
 | `js/main.js` | Mobile nav, tabs, pricing toggle, contact form validation |
 | `js/dashboard.js` | Seeded sample data and all dashboard rendering |
 | `team.html`, `js/team.js`, `css/team.css` | **Private team dashboard**: password sign-in, then real data from uploaded clarityNOW reports |
