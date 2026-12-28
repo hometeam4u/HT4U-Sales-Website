@@ -483,6 +483,30 @@
                 <button class="btn btn--primary" type="submit" id="g-btn">Save goals</button>
               </form>
             </section>
+            <section class="card" aria-labelledby="h-photos">
+              <div class="card__head">
+                <div>
+                  <h2 id="h-photos">Agent photos</h2>
+                  <p class="card__sub">Shown on the Top 3 podiums and next to names in the leaderboards. Photos are cropped to a square and resized before upload. Agents without a photo show their initials.</p>
+                </div>
+                <svg class="card__icon card__icon--accent" aria-hidden="true"><use href="#i-users"/></svg>
+              </div>
+              <form class="upload" id="photo-form" novalidate>
+                <label class="field">
+                  <span>Agent name</span>
+                  <input type="text" id="ph-name" maxlength="80" list="agent-names" placeholder="Type or pick a name" autocomplete="off" required />
+                  <datalist id="agent-names"></datalist>
+                </label>
+                <label class="field">
+                  <span>Photo (.jpg, .png or .webp)</span>
+                  <input type="file" id="ph-file" accept="image/jpeg,image/png,image/webp" required />
+                </label>
+                <div class="photo-preview" id="ph-preview" hidden></div>
+                <p class="form-msg" id="ph-msg" role="status" hidden></p>
+                <button class="btn btn--primary" type="submit" id="ph-btn"><svg class="ico ico--sm"><use href="#i-upload"/></svg>Save photo</button>
+              </form>
+              <ul class="photo-list" id="photo-list"></ul>
+            </section>
             <section class="card" aria-labelledby="h-list">
               <div class="card__head">
                 <div>

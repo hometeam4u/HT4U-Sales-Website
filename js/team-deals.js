@@ -624,17 +624,26 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Top 3 podiums (clarityNOW leaderboards). Initials stand in for photos.
+  // Top 3 podiums (clarityNOW leaderboards). Shows an agent's photo, or initials if none is uploaded.
   // ---------------------------------------------------------------------------
   const initials = (name) => String(name).split(/[\s-]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-  const avatar = (name) => `<span class="mini-avatar" aria-hidden="true">${esc(initials(name))}</span>`;
+  // Agent photos (uploaded under Manage data), keyed by lowercased name; initials when there's none
+  let photos = {};
+  const photoFor = (name) => { const p = photos[String(name).trim().replace(/\s+/g, " ").toLowerCase()]; return p && p.image; };
+  const face = (name, cls) => {
+    const img = photoFor(name);
+    return img
+      ? `<span class="${cls} has-photo" aria-hidden="true"><img src="${esc(img)}" alt="" loading="lazy" /></span>`
+      : `<span class="${cls}" aria-hidden="true">${esc(initials(name))}</span>`;
+  };
+  const avatar = (name) => face(name, "mini-avatar");
 
   function podium(items, metricLabel, fmt = (n) => n.toLocaleString("en-US")) {
     const places = ["1st", "2nd", "3rd"];
     if (!items.length) return `<p class="note">No one to rank yet.</p>`;
     return `<ol class="podium">${items.slice(0, 3).map((it, i) => `
       <li class="podium__item podium__item--${i + 1}">
-        <div class="podium__band"><span class="podium__place">${places[i]}</span><span class="podium__avatar" aria-hidden="true">${esc(initials(it.name))}</span></div>
+        <div class="podium__band"><span class="podium__place">${places[i]}</span>${face(it.name, "podium__avatar")}</div>
         <div class="podium__body"><strong class="podium__name">${esc(it.name)}</strong><small>${esc(metricLabel)}</small><b class="podium__value">${fmt(it.value)}</b></div>
       </li>`).join("")}</ol>`;
   }
@@ -854,5 +863,7 @@
     return [...new Set(parse(report, map).map((d) => d.agent))].sort((a, b) => a.localeCompare(b));
   }
 
-  window.HT4UDeals = { detect, render, agents, activityMap, podium };
+  function setPhotos(map) { photos = map || {}; }
+
+  window.HT4UDeals = { detect, render, agents, activityMap, podium, setPhotos, initials };
 })();
