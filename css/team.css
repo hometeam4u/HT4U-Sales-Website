@@ -121,3 +121,13 @@
   .switcher { min-width: 0; flex: 1; }
   .switcher select { max-width: 100%; min-width: 0; width: 100%; text-overflow: ellipsis; }
 }
+
+/* ---------- Agent photos (shared podium and avatar styles are in dashboard.css) ---------- */
+.photo-preview img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: var(--shadow); }
+.photo-list { list-style: none; margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.photo-list li::before { content: none; }
+.photo-list li { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; font-size: 0.92rem; }
+.photo-list li img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
+.photo-list li span { flex: 1; font-weight: 600; color: var(--brand-900); }
+.photo-list .icon-btn:hover { color: var(--critical); border-color: var(--critical); }
+.photo-list__note { color: var(--ink-3); font-size: 0.84rem !important; }

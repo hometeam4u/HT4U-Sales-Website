@@ -18,7 +18,7 @@
   const fmtNum = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const fmtWhen = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-  const state = { role: null, reports: [], reportId: null, metric: null, sortCol: null, sortDir: "desc", search: "", showInactive: false, agent: "all", period: "ytd", goals: {}, mode: "generic", year: new Date().getFullYear() };
+  const state = { role: null, reports: [], reportId: null, metric: null, sortCol: null, sortDir: "desc", search: "", showInactive: false, agent: "all", period: "ytd", from: "", to: "", goals: {}, photos: {}, mode: "generic", year: new Date().getFullYear() };
   // Columns never shown on screen or in exports (client contact details)
   const PRIVATE_COL = /e-?mail|phone|mobile|cell/i;
 
@@ -89,11 +89,13 @@
   // Reports
   // ---------------------------------------------------------------------------
   async function loadReports() {
-    const [{ reports }, goals] = await Promise.all([
+    const [{ reports }, goals, photos] = await Promise.all([
       api("/api/reports"),
       api("/api/goals").then((g) => g.goals).catch(() => ({})),
+      api("/api/photos").then((p) => p.photos).catch(() => ({})),
     ]);
     state.goals = goals || {};
+    setPhotos(photos);
     setReports(reports);
   }
 
@@ -131,6 +133,7 @@
     state.metric = null; state.sortCol = null; state.agent = "all";
     render();
     renderReportList();
+    renderPhotoList();
   }
 
   $("#f-report").addEventListener("change", (e) => {
@@ -185,7 +188,11 @@
         agents.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
       $("#f-agent").value = state.agent;
       $("#f-period").value = state.period;
-      const out = window.HT4UDeals.render({ report: r, map, goals: state.goals, agent: state.agent, period: state.period });
+      $("#f-dates").hidden = state.period !== "custom";
+      // Dials / contacts live in a separate activity report, if one was uploaded
+      const actReport = state.reports.find((x) => x !== r && window.HT4UDeals.activityMap(x));
+      const activity = actReport ? { report: actReport, map: window.HT4UDeals.activityMap(actReport) } : null;
+      const out = window.HT4UDeals.render({ report: r, map, goals: state.goals, agent: state.agent, period: state.period, from: state.from, to: state.to, activity });
       state.year = out.year;
       $("#meta").innerHTML = [esc(out.subtitle), ...reportMeta.slice(1)].join(" · ");
       renderTable();
@@ -205,7 +212,20 @@
   }
 
   $("#f-agent").addEventListener("change", (e) => { state.agent = e.target.value; render(); });
-  $("#f-period").addEventListener("change", (e) => { state.period = e.target.value; render(); });
+  const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  $("#f-period").addEventListener("change", (e) => {
+    state.period = e.target.value;
+    if (state.period === "custom" && !(state.from && state.to)) {
+      const now = new Date();
+      state.from = isoDay(new Date(now.getFullYear(), 0, 1));
+      state.to = isoDay(now);
+    }
+    $("#f-from").value = state.from;
+    $("#f-to").value = state.to;
+    render();
+  });
+  $("#f-from").addEventListener("change", (e) => { if (e.target.value) { state.from = e.target.value; render(); } });
+  $("#f-to").addEventListener("change", (e) => { if (e.target.value) { state.to = e.target.value; render(); } });
 
   function emptyState() {
     const admin = state.role === "admin";
@@ -267,6 +287,9 @@
       .filter((r) => typeof r[col.i] === "number" && r[col.i] > 0)
       .sort((x, y) => y[col.i] - x[col.i]);
     const max = ranked.length ? ranked[0][col.i] : 0;
+    $("#podium").innerHTML = ranked.length >= 2 && window.HT4UDeals
+      ? window.HT4UDeals.podium(ranked.map((r) => ({ name: String(r[a.label.i] ?? "—"), value: r[col.i] })), col.name, col.money ? fmtMoneyShort : fmtNum)
+      : "";
     $("#lb-sub").textContent = ranked.length
       ? `${ranked.length} of ${report.rows.length} ${a.label.name.toLowerCase()} have ${col.name.toLowerCase()} above zero. Hover a bar for every number.`
       : "";
@@ -452,6 +475,119 @@
     } catch (ex) {
       say(ex.message, "error");
     } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Agent photos (admins upload; everyone sees them on podiums and leaderboards)
+  // ---------------------------------------------------------------------------
+  function setPhotos(photos) {
+    state.photos = photos || {};
+    if (window.HT4UDeals) window.HT4UDeals.setPhotos(state.photos);
+  }
+
+  // Every agent name in the uploaded reports, for the photo name picker
+  function allAgentNames() {
+    const names = new Set(Object.values(state.photos).map((p) => p.name));
+    for (const r of state.reports) {
+      const D = window.HT4UDeals;
+      const map = D && D.detect(r);
+      if (map) { D.agents(r, map).forEach((n) => n !== "Unassigned" && names.add(n)); continue; }
+      const act = D && D.activityMap(r);
+      if (act) r.rows.forEach((row) => { const n = row[act.name]; if (typeof n === "string" && n.trim()) names.add(n.trim()); });
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }
+
+  function renderPhotoList() {
+    const names = allAgentNames();
+    $("#agent-names").innerHTML = names.map((n) => `<option value="${esc(n)}">`).join("");
+    const list = Object.entries(state.photos).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    const missing = names.filter((n) => !state.photos[n.toLowerCase().replace(/\s+/g, " ")]).length;
+    $("#photo-list").innerHTML = (list.length
+      ? list.map(([k, p]) => `<li>
+          <img src="${esc(p.image)}" alt="" />
+          <span>${esc(p.name)}</span>
+          <button class="icon-btn" type="button" data-photo-delete="${esc(k)}" aria-label="Delete photo of ${esc(p.name)}" title="Delete"><svg class="ico ico--sm"><use href="#i-trash"/></svg></button>
+        </li>`).join("")
+      : `<li class="report-list__empty">No photos yet.</li>`) +
+      (missing ? `<li class="photo-list__note">${missing} agent${missing === 1 ? "" : "s"} in your reports ${missing === 1 ? "has" : "have"} no photo yet.</li>` : "");
+  }
+
+  // Center-crops to a square and resizes, so photos stay small (about 15–30 KB)
+  function squarePhoto(file, size = 256) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const c = document.createElement("canvas");
+        c.width = c.height = size;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff";
+        g.fillRect(0, 0, size, size);
+        g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file couldn't be read as an image.")); };
+      img.src = url;
+    });
+  }
+
+  let photoData = null;
+  $("#ph-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0], prev = $("#ph-preview"), msg = $("#ph-msg");
+    photoData = null; prev.hidden = true; msg.hidden = true;
+    if (!file) return;
+    try {
+      photoData = await squarePhoto(file);
+      prev.innerHTML = `<img src="${photoData}" alt="Preview of the cropped photo" />`;
+      prev.hidden = false;
+    } catch (ex) {
+      msg.textContent = ex.message; msg.className = "form-msg form-msg--error"; msg.hidden = false;
+    }
+  });
+
+  $("#photo-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("#ph-msg"), btn = $("#ph-btn"), name = $("#ph-name").value.trim();
+    const say = (t, kind) => { msg.textContent = t; msg.className = `form-msg form-msg--${kind}`; msg.hidden = false; };
+    if (!name) return say("Type or pick the agent's name first.", "error");
+    if (!photoData) return say("Choose a photo first.", "error");
+    const known = allAgentNames().some((n) => n.toLowerCase() === name.toLowerCase());
+    btn.disabled = true;
+    say("Saving…", "info");
+    try {
+      const { photos } = await api("/api/photos", { method: "PUT", body: JSON.stringify({ name, image: photoData }) });
+      setPhotos(photos);
+      render();
+      renderPhotoList();
+      $("#photo-form").reset();
+      $("#ph-preview").hidden = true;
+      photoData = null;
+      say(known ? `Saved the photo for ${name}.` : `Saved. "${name}" doesn't match a name in your reports yet, so check the spelling matches clarityNOW.`, known ? "ok" : "info");
+    } catch (ex) {
+      say(ex.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("#photo-list").addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-photo-delete]");
+    if (!btn) return;
+    const p = state.photos[btn.dataset.photoDelete];
+    if (!p || !confirm(`Delete the photo of ${p.name}?`)) return;
+    btn.disabled = true;
+    try {
+      const { photos } = await api(`/api/photos?name=${encodeURIComponent(p.name)}`, { method: "DELETE" });
+      setPhotos(photos);
+      render();
+      renderPhotoList();
+    } catch (ex) {
+      alert(ex.message);
       btn.disabled = false;
     }
   });

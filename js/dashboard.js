@@ -3,6 +3,8 @@
 // `buildSampleData()` with a fetch from your API returning the same shapes:
 //   agents:       [{ name, office, goal }]
 //   transactions: [{ date: Date, agent, office, address, price, side, source, status, stage? }]
+// Open deals' `date` is their expected close. Activity (dials, contacts, appointments) is a
+// separate daily sample built by `buildActivity()`: [{ agent, office, date, dials, contacts, ... }]
 (function () {
   "use strict";
 
@@ -12,6 +14,7 @@
   const TODAY = new Date(2026, 11, 21); // fixed so the demo always looks the same
   const YEAR = TODAY.getFullYear();
   const COMMISSION_RATE = 0.0275; // GCI per side
+  const COMPANY_SPLIT = 0.3; // share of GCI the company keeps (gross profit); the rest is cost of sale
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   // Seasonality: share of the year's closings expected in each month (sums to 1)
   const SEASON = [0.055, 0.06, 0.08, 0.09, 0.1, 0.11, 0.105, 0.1, 0.085, 0.075, 0.07, 0.07];
@@ -77,7 +80,7 @@
       for (const [stage, count] of Object.entries(openCount)) {
         for (let i = 0; i < count; i++) {
           transactions.push({
-            date: new Date(YEAR + 1, Math.floor(rnd() * 2), 1 + Math.floor(rnd() * 28)),
+            date: new Date(TODAY.getTime() + (3 + Math.floor(rnd() * 50) + Math.floor(rnd() * 10)) * 864e5), // expected close
             agent: a.name, office: a.office, address: address(), price: priceFor(a.office),
             side: stage === "Active listing" ? "Listing" : rnd() < 0.55 ? "Buyer" : "Listing",
             source: pick(SOURCES), status: "Open", stage,
@@ -106,8 +109,31 @@
   const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 864e5);
   const $ = (sel) => document.querySelector(sel);
+  const profitOf = (t) => gciOf(t) * COMPANY_SPLIT;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const muted = (s) => `<span class="muted">${s}</span>`;
+  const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const parseDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  // Sums every numeric field of a list of rows (for "Totals" rows)
+  const totalRow = (rows) => rows.reduce((a, r) => { for (const k in r) if (typeof r[k] === "number") a[k] = (a[k] || 0) + r[k]; return a; }, {});
+
+  // Top 3 podium, like clarityNOW's leaderboards. The demo has no photos, so it shows initials.
+  const initials = (name) => String(name).split(/[\s-]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const avatar = (name) => `<span class="mini-avatar" aria-hidden="true">${esc(initials(name))}</span>`;
+  function podium(items, metricLabel, fmt = (n) => n.toLocaleString("en-US")) {
+    if (!items.length) return `<p class="note">No one to rank yet.</p>`;
+    return `<ol class="podium">${items.slice(0, 3).map((it, i) => `
+      <li class="podium__item podium__item--${i + 1}">
+        <div class="podium__band"><span class="podium__place">${["1st", "2nd", "3rd"][i]}</span><span class="podium__avatar" aria-hidden="true">${esc(initials(it.name))}</span></div>
+        <div class="podium__body"><strong class="podium__name">${esc(it.name)}</strong><small>${esc(metricLabel)}</small><b class="podium__value">${fmt(it.value)}</b></div>
+      </li>`).join("")}</ol>`;
+  }
 
   function periodRange(period) {
+    if (period === "custom" && state.from && state.to) {
+      const [a, b] = state.from <= state.to ? [state.from, state.to] : [state.to, state.from];
+      return { start: parseDay(a), end: new Date(parseDay(b).getTime() + 864e5 - 1) };
+    }
     const end = TODAY;
     let start;
     if (period === "ytd") start = new Date(YEAR, 0, 1);
@@ -141,9 +167,14 @@
   // ---------------------------------------------------------------------------
   // State & filtering
   // ---------------------------------------------------------------------------
-  const TABS = ["ceo", "sales", "lead", "financial"];
-  const state = { period: "ytd", office: "all", sortKey: "gci", sortDir: "desc" };
-  const periodLabels = { ytd: "Year to date", qtd: "Quarter to date", l90: "Last 90 days", l30: "Last 30 days" };
+  const TABS = ["ceo", "sales", "lead", "financial", "meeting"];
+  const state = { period: "ytd", office: "all", sortKey: "tVol", sortDir: "desc", from: "", to: "", podium: "tVol", saleType: "all", actDays: 14 };
+  const periodLabels = { ytd: "Year to date", qtd: "Quarter to date", l90: "Last 90 days", l30: "Last 30 days", custom: "Custom dates" };
+  function periodLabel() {
+    if (state.period !== "custom") return periodLabels[state.period];
+    const r = periodRange("custom");
+    return `${fmtDate(r.start)} – ${fmtDate(r.end)}`;
+  }
 
   function view() {
     const officeOk = (x) => state.office === "all" || x.office === state.office;
@@ -152,8 +183,12 @@
     const agents = DATA.agents.filter(officeOk);
     const tx = DATA.transactions.filter(officeOk);
     const closed = tx.filter((t) => t.status === "Closed");
+    // Pending = under contract (clarityNOW's "pending"); active listings aren't counted
+    const pending = tx.filter((t) => t.status === "Open" && t.stage !== "Active listing");
     return {
-      range, prior, agents,
+      range, prior, agents, pending,
+      // To-date periods count every deal pending today; custom dates, those expected to close in the range
+      pendingScope: state.period === "custom" ? pending.filter((t) => inRange(t.date, range)) : pending,
       current: closed.filter((t) => inRange(t.date, range)),
       previous: closed.filter((t) => inRange(t.date, prior)),
       thisYear: closed.filter((t) => t.date.getFullYear() === YEAR),
@@ -171,7 +206,7 @@
   }
 
   function kpiCard({ title, icon, value, goal, actual, goalFmt, foot = "" }) {
-    const eyebrow = `${YEAR} · ${periodLabels[state.period]}`;
+    const eyebrow = state.period === "custom" ? periodLabel() : `${YEAR} · ${periodLabel()}`;
     let body = foot ? `<div class="kpi__foot">${foot}</div>` : "";
     if (goal != null) {
       const pct = goal ? actual / goal : 0;
@@ -198,24 +233,45 @@
     return { gci, gciPrev, vol, volPrev, units, unitsPrev, gciGoal };
   }
 
-  function renderCeoKpis(v, k) {
+  // Pending/Closed units and volume (clarityNOW's CEO dashboard); also on the meeting screen
+  function pcCards(v, k) {
     const unitGoal = sum(v.agents, (a) => unitGoalFor(a, v.range));
     const volGoal = k.gciGoal / COMMISSION_RATE;
+    const pu = v.pendingScope.length, pv = sum(v.pendingScope, (t) => t.price);
+    return [
+      kpiCard({ title: "Pending/Closed Units", icon: "home", value: (k.units + pu).toLocaleString(), actual: k.units + pu, goal: unitGoal, goalFmt: Math.round(unitGoal).toLocaleString(), foot: muted(`${k.units} closed · ${pu} pending`) }),
+      kpiCard({ title: "Pending/Closed Volume", icon: "chart", value: fmtBig(k.vol + pv), actual: k.vol + pv, goal: volGoal, goalFmt: fmtBig(volGoal), foot: muted(`${fmtBig(k.vol)} closed · ${fmtBig(pv)} pending`) }),
+    ];
+  }
+
+  function renderCeoKpis(v, k) {
     $("#kpis-ceo").innerHTML = [
-      kpiCard({ title: "Closed Units", icon: "home", value: k.units.toLocaleString(), actual: k.units, goal: unitGoal, goalFmt: Math.round(unitGoal).toLocaleString(), foot: delta(k.units, k.unitsPrev) }),
-      kpiCard({ title: "Closed Volume", icon: "chart", value: fmtBig(k.vol), actual: k.vol, goal: volGoal, goalFmt: fmtBig(volGoal), foot: delta(k.vol, k.volPrev) }),
+      ...pcCards(v, k),
       kpiCard({ title: "Closed GCI", icon: "dollar-circle", value: fmtBig(k.gci), actual: k.gci, goal: k.gciGoal, goalFmt: fmtBig(k.gciGoal), foot: delta(k.gci, k.gciPrev) }),
     ].join("");
   }
 
+  // Sales Leader List rows (clarityNOW: Reports → Leaderboards → Sales Leaderboard)
   function agentRows(v) {
     return v.agents.map((a) => {
       const mine = v.current.filter((t) => t.agent === a.name);
+      const pend = v.pendingScope.filter((t) => t.agent === a.name);
       const gci = sum(mine, gciOf);
       const goal = goalForRange(a.goal, v.range);
-      return { name: a.name, office: a.office, units: mine.length, volume: sum(mine, (t) => t.price), gci, pace: goal ? gci / goal : 0 };
+      const pVol = sum(pend, (t) => t.price), cVol = sum(mine, (t) => t.price);
+      return {
+        name: a.name, office: a.office, pUnits: pend.length, pVol, cUnits: mine.length, cVol,
+        tUnits: pend.length + mine.length, tVol: pVol + cVol, gci, pace: goal ? gci / goal : 0,
+      };
     });
   }
+  const sortRows = (rows, k, dir) => rows.sort((a, b) => {
+    const c = typeof a[k] === "string" ? a[k].localeCompare(b[k]) : a[k] - b[k] || a.name.localeCompare(b.name);
+    return dir === "asc" ? c : -c;
+  });
+  const lbCells = (r, f = fmtFull) =>
+    `<td class="num">${r.pUnits}</td><td class="num">${f(r.pVol)}</td><td class="num">${r.cUnits}</td><td class="num">${f(r.cVol)}</td>` +
+    `<td class="num"><strong>${r.tUnits}</strong></td><td class="num"><strong>${f(r.tVol)}</strong></td>`;
 
   function renderSalesKpis(v, k) {
     const avg = k.units ? k.vol / k.units : 0;
@@ -233,9 +289,10 @@
     ].join("");
   }
 
-  function sourceRows(v) {
+  const saleTypeOk = (t) => state.saleType === "all" || t.side === state.saleType;
+  function sourceRows(v, filtered = false) {
     return SOURCES.map(([name]) => {
-      const list = v.current.filter((t) => t.source === name);
+      const list = v.current.filter((t) => t.source === name && (!filtered || saleTypeOk(t)));
       return { name, count: list.length, gci: sum(list, gciOf) };
     }).sort((a, b) => b.count - a.count);
   }
@@ -449,14 +506,12 @@
       hit.addEventListener("mouseleave", () => { guide.classList.remove("is-on"); dots[i]?.setAttribute("r", 4); tip.hide(); });
     });
 
-    $("#gci-sub").textContent = `Closed GCI by month, ${YEAR}. Shaded months fall in "${periodLabels[state.period]}".`;
-    $("#month-sub").textContent = `Closed GCI and seasonal goal by month, ${YEAR}`;
+    $("#gci-sub").textContent = `Closed GCI by month, ${YEAR}. Shaded months fall in "${periodLabel()}".`;
     const table =
       `<table class="data-table"><thead><tr><th>Month</th><th class="num">GCI</th><th class="num">Goal</th><th class="num">% of goal</th></tr></thead><tbody>` +
       MONTHS.map((mo, i) => `<tr><td>${mo}</td><td class="num">${fmtFull(actual[i])}</td><td class="num">${fmtFull(goal[i])}</td><td class="num">${goal[i] ? Math.round((actual[i] / goal[i]) * 100) : 0}%</td></tr>`).join("") +
       `</tbody></table>`;
     $("#table-gci").innerHTML = table;
-    $("#table-month").innerHTML = table;
   }
 
   // ---------------------------------------------------------------------------
@@ -465,8 +520,9 @@
   function renderSourceChart(v) {
     const box = $("#chart-src");
     box.querySelector("svg")?.remove();
-    const rows = sourceRows(v);
+    const rows = sourceRows(v, true);
     const total = sum(rows, (r) => r.count) || 1;
+    $("#src-sub").textContent = `Closed ${{ all: "", Buyer: "buyer-side ", Listing: "seller-side " }[state.saleType]}transactions in the selected period`;
 
     const W = 520, rowH = 46, m = { t: 4, l: 0, r: 48 }, H = m.t + rows.length * rowH;
     const max = Math.max(1, ...rows.map((r) => r.count));
@@ -492,33 +548,37 @@
       hit.addEventListener("mouseleave", tip.hide);
     });
 
+    // clarityNOW's Team Lead Source Report: pending, closed and total per source
+    const rep = SOURCES.map(([name]) => {
+      const c = v.current.filter((t) => t.source === name && saleTypeOk(t));
+      const p = v.pendingScope.filter((t) => t.source === name && saleTypeOk(t));
+      return { name, pUnits: p.length, pGci: sum(p, gciOf), cUnits: c.length, cGci: sum(c, gciOf), cProfit: sum(c, profitOf), tUnits: p.length + c.length, tGci: sum(p, gciOf) + sum(c, gciOf) };
+    }).sort((a, b) => b.tUnits - a.tUnits || b.tGci - a.tGci);
+    const cells = (r, b = (x) => x) =>
+      `<td class="num">${b(r.pUnits)}</td><td class="num">${b(fmtFull(r.pGci))}</td><td class="num">${b(r.cUnits)}</td><td class="num">${b(fmtFull(r.cGci))}</td>` +
+      `<td class="num">${b(fmtFull(r.cProfit))}</td><td class="num">${b(r.tUnits)}</td><td class="num">${b(fmtFull(r.tGci))}</td>`;
     $("#table-src").innerHTML =
-      `<table class="data-table"><thead><tr><th>Source</th><th class="num">Closings</th><th class="num">Share</th><th class="num">GCI</th><th class="num">Avg. GCI</th></tr></thead><tbody>` +
-      rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${r.count}</td><td class="num">${Math.round((r.count / total) * 100)}%</td><td class="num">${fmtFull(r.gci)}</td><td class="num">${r.count ? fmtFull(r.gci / r.count) : "—"}</td></tr>`).join("") +
-      `</tbody></table>`;
+      `<table class="data-table"><thead><tr><th>Source</th><th class="num">Pending units</th><th class="num">Pending GCI</th><th class="num">Closed units</th><th class="num">Closed GCI</th><th class="num">Closed gross profit</th><th class="num">Total units</th><th class="num">Total GCI</th></tr></thead><tbody>` +
+      rep.map((r) => `<tr><td>${esc(r.name)}</td>${cells(r)}</tr>`).join("") +
+      `<tr class="is-total"><td><strong>Totals</strong></td>${cells(totalRow(rep), (x) => `<strong>${x}</strong>`)}</tr></tbody></table>`;
   }
 
   // ---------------------------------------------------------------------------
   // Leaderboard (sortable)
   // ---------------------------------------------------------------------------
   function renderLeaderboard(v) {
-    const rows = agentRows(v);
     const { sortKey: k, sortDir: dir } = state;
-    rows.sort((a, b) => {
-      const c = typeof a[k] === "string" ? a[k].localeCompare(b[k]) : a[k] - b[k];
-      return dir === "asc" ? c : -c;
-    });
+    const rows = sortRows(agentRows(v), k, dir);
 
-    $("#leaderboard tbody").innerHTML = rows.map((r) => {
+    $("#leaderboard tbody").innerHTML = rows.map((r, i) => {
       const st = paceStatus(r.pace);
-      const pct = Math.round(r.pace * 100);
+      const p = Math.round(r.pace * 100);
       return `<tr>
-        <td><strong>${esc(r.name)}</strong></td><td>${esc(r.office)}</td>
-        <td class="num">${r.units}</td><td class="num">${fmtMoney(r.volume)}</td><td class="num">${fmtFull(r.gci)}</td>
-        <td><div class="progress"><div class="progress__track"><div class="progress__fill" style="width:${Math.min(pct, 100)}%"></div></div>
-          <span class="status status--${st.cls}" title="${st.label}">${st.icon} ${pct}%</span></div></td>
+        <td class="rank">${i + 1}</td><td class="who">${avatar(r.name)}<strong>${esc(r.name)}</strong></td>${lbCells(r, fmtMoney)}
+        <td><span class="status status--${st.cls}" title="${st.label}: ${p}% of the GCI goal for this period">${st.icon} ${p}%</span></td>
       </tr>`;
     }).join("");
+    $("#lb-sub").textContent = `Closed deals in ${state.period === "custom" ? "these dates" : "the selected period"}; pending ${state.period === "custom" ? "deals expected to close in these dates" : "deals as of today"}. Goal pace compares closed GCI with each agent's goal. Pick custom dates for trip or bonus windows. Click a column header to sort.`;
 
     document.querySelectorAll("#leaderboard th").forEach((th) => {
       if (th.dataset.key === k) th.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending");
@@ -530,10 +590,154 @@
     btn.addEventListener("click", () => {
       const key = btn.parentElement.dataset.key;
       if (state.sortKey === key) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
-      else { state.sortKey = key; state.sortDir = key === "name" || key === "office" ? "asc" : "desc"; }
+      else { state.sortKey = key; state.sortDir = key === "name" ? "asc" : "desc"; }
       renderLeaderboard(view());
     })
   );
+
+  // ---------------------------------------------------------------------------
+  // Top 3 (metric picked by the viewer)
+  // ---------------------------------------------------------------------------
+  const PODIUM_METRICS = {
+    tVol: ["Total volume", fmtFull], tUnits: ["Total units", (n) => n.toLocaleString()],
+    cVol: ["Closed volume", fmtFull], cUnits: ["Closed units", (n) => n.toLocaleString()], gci: ["Closed GCI", fmtFull],
+  };
+  const topBy = (v, m) => sortRows(agentRows(v), m, "desc").filter((r) => r[m] > 0).map((r) => ({ name: r.name, value: r[m] }));
+  function renderPodium(v) {
+    const [label, fmt] = PODIUM_METRICS[state.podium];
+    $("#podium").innerHTML = podium(topBy(v, state.podium), label, fmt);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Quarterly production (clarityNOW: Reports → Agent Production → Quarterly)
+  // ---------------------------------------------------------------------------
+  function renderQuarterly(v) {
+    const q = (d) => Math.floor(d.getMonth() / 3);
+    const rows = [0, 1, 2, 3].map((i) => {
+      const c = v.thisYear.filter((t) => q(t.date) === i);
+      const p = v.pending.filter((t) => t.date.getFullYear() === YEAR && q(t.date) === i);
+      const vol = sum(c, (t) => t.price);
+      return { n: `Q${i + 1}`, cUnits: c.length, pUnits: p.length, avg: c.length ? vol / c.length : 0, cVol: vol, cGci: sum(c, gciOf), company: sum(c, profitOf), pVol: sum(p, (t) => t.price), pGci: sum(p, gciOf) };
+    });
+    const t = totalRow(rows);
+    t.avg = t.cUnits ? t.cVol / t.cUnits : 0;
+    const cells = (r, b = (x) => x) =>
+      `<td class="num">${b(r.cUnits)}</td><td class="num">${b(r.pUnits)}</td><td class="num">${b(fmtFull(r.avg))}</td><td class="num">${b(fmtFull(r.cVol))}</td>` +
+      `<td class="num">${b(fmtFull(r.cGci))}</td><td class="num">${b(fmtFull(r.company))}</td><td class="num">${b(fmtFull(r.pVol))}</td><td class="num">${b(fmtFull(r.pGci))}</td>`;
+    const cur = Math.floor(TODAY.getMonth() / 3);
+    $("#quarter-sub").textContent = `${state.office === "all" ? "All offices" : state.office + " office"}, ${YEAR}. Pendings sit in the quarter they're expected to close. Company GCI is the company's share (gross profit).`;
+    $("#table-quarter").innerHTML =
+      `<table class="data-table summary-table"><thead><tr><th>Quarter</th><th class="num">Units closed</th><th class="num">Units pending</th><th class="num">Avg. sale price</th><th class="num">Closed volume</th><th class="num">Closed GCI</th><th class="num">Company GCI</th><th class="num">Pending volume</th><th class="num">Pending GCI</th></tr></thead><tbody>` +
+      rows.map((r, i) => `<tr${i === cur ? ' class="is-current"' : ""}><td>${r.n}</td>${cells(r)}</tr>`).join("") +
+      `<tr class="is-total"><td><strong>Totals</strong></td>${cells(t, (x) => `<strong>${x}</strong>`)}</tr></tbody></table>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Monthly summary (clarityNOW: Reports → CEO Summary)
+  // ---------------------------------------------------------------------------
+  function renderMonthlySummary(v) {
+    const rows = MONTHS.map((n, i) => {
+      const c = v.thisYear.filter((t) => t.date.getMonth() === i);
+      const p = v.pending.filter((t) => t.date.getFullYear() === YEAR && t.date.getMonth() === i);
+      const gci = sum(c, gciOf), profit = sum(c, profitOf);
+      return { n, units: c.length, pUnits: p.length, vol: sum(c, (t) => t.price), pVol: sum(p, (t) => t.price), gci, pGci: sum(p, gciOf), cos: gci - profit, profit };
+    });
+    const cells = (r, b = (x) => x) =>
+      `<td class="num">${b(r.units)}</td><td class="num">${b(r.pUnits)}</td><td class="num">${b(fmtFull(r.vol))}</td><td class="num">${b(fmtFull(r.pVol))}</td>` +
+      `<td class="num">${b(fmtFull(r.gci))}</td><td class="num">${b(fmtFull(r.pGci))}</td><td class="num">${b(fmtFull(r.cos))}</td><td class="num">${b(fmtFull(r.profit))}</td>`;
+    $("#month-sub").textContent = `${YEAR}. Current month highlighted. Pendings sit in the month they're expected to close. COS is cost of sale (GCI minus the company's gross profit).`;
+    $("#table-month").innerHTML =
+      `<table class="data-table summary-table"><thead><tr><th>Month</th><th class="num">Closings</th><th class="num">Pendings</th><th class="num">Closed volume</th><th class="num">Pending volume</th><th class="num">Closed GCI</th><th class="num">Pending GCI</th><th class="num">COS</th><th class="num">Gross profit</th></tr></thead><tbody>` +
+      rows.map((r, i) => `<tr${i === TODAY.getMonth() ? ' class="is-current"' : ""}><td>${r.n}${i === TODAY.getMonth() ? ' <span class="sr-only">(current month)</span>' : ""}</td>${cells(r)}</tr>`).join("") +
+      `<tr class="is-total"><td><strong>Totals</strong></td>${cells(totalRow(rows), (x) => `<strong>${x}</strong>`)}</tr></tbody></table>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Activity: dials, contacts, appointments (clarityNOW: Dashboard → Lead Gen)
+  // Sample data, generated per agent per day for the last 60 days.
+  // ---------------------------------------------------------------------------
+  function buildActivity() {
+    const rnd = mulberry32(4242);
+    const out = [];
+    for (const a of DATA.agents) {
+      const pace = 6 + rnd() * 14, rate = 0.22 + rnd() * 0.25;
+      for (let i = 0; i < 60; i++) {
+        const date = startOfDay(new Date(TODAY.getTime() - i * 864e5));
+        const dow = date.getDay();
+        if (dow === 0) continue; // no calls on Sundays
+        const dials = Math.round(pace * (dow === 6 ? 0.4 : 0.6 + rnd() * 0.8));
+        const contacts = Math.round(dials * rate * (0.7 + rnd() * 0.6));
+        const bset = rnd() < contacts * 0.03 ? 1 : 0, lset = rnd() < contacts * 0.012 ? 1 : 0;
+        const bheld = bset && rnd() < 0.6 ? 1 : 0, lheld = lset && rnd() < 0.7 ? 1 : 0;
+        out.push({ agent: a.name, office: a.office, date, dials, contacts, bset, lset, bheld, lheld,
+          bsigned: bheld && rnd() < 0.5 ? 1 : 0, ltaken: lheld && rnd() < 0.6 ? 1 : 0 });
+      }
+    }
+    return out;
+  }
+  const ACTIVITY = buildActivity();
+  const ACT_COLS = [["dials", "Dials"], ["contacts", "Contacts"], ["lset", "L. Set"], ["lheld", "L. Held"], ["ltaken", "L. Taken"], ["bset", "B. Set"], ["bheld", "B. Held"], ["bsigned", "B. Signed"]];
+
+  function activityRows(days, offset = 0) {
+    const end = startOfDay(new Date(TODAY.getTime() - offset * days * 864e5));
+    const start = new Date(end.getTime() - (days - 1) * 864e5);
+    const list = ACTIVITY.filter((x) => x.date >= start && x.date <= end && (state.office === "all" || x.office === state.office));
+    const by = new Map();
+    for (const x of list) {
+      const r = by.get(x.agent) || by.set(x.agent, { name: x.agent, ...Object.fromEntries(ACT_COLS.map(([k]) => [k, 0])) }).get(x.agent);
+      for (const [k] of ACT_COLS) r[k] += x[k];
+    }
+    return [...by.values()];
+  }
+  const actTop = (rows, k) => [...rows].filter((r) => r[k] > 0).sort((a, b) => b[k] - a[k]).map((r) => ({ name: r.name, value: r[k] }));
+
+  function renderActivity() {
+    const n = state.actDays;
+    const cur = activityRows(n), prev = activityRows(n, 1);
+    const tot = (rows, k) => sum(rows, (r) => r[k]);
+    const change = (k) => {
+      const a = tot(cur, k), b = tot(prev, k);
+      if (!b) return muted(`vs ${b} prior ${n} days`);
+      const d = (a - b) / b, cls = d > 0.005 ? "good" : d < -0.005 ? "bad" : "warn";
+      return `<span class="status status--${cls}">${d > 0.005 ? "▲" : d < -0.005 ? "▼" : "–"} ${Math.abs(Math.round(d * 100))}%</span>${muted(`vs ${b.toLocaleString()} prior ${n} days`)}`;
+    };
+    const tile = (title, icon, k, sub) => `<section class="card kpi">
+      <div class="kpi__top"><div><div class="kpi__eyebrow">Last ${n} days</div><h2 class="kpi__title">${title}</h2></div><svg class="card__icon" aria-hidden="true"><use href="#i-${icon}"/></svg></div>
+      <div class="kpi__value">${(Array.isArray(k) ? k.reduce((s, x) => s + tot(cur, x), 0) : tot(cur, k)).toLocaleString()}</div>
+      <div class="kpi__foot kpi__foot--stack">${sub ? muted(sub) : ""}${Array.isArray(k) ? "" : change(k)}</div>
+    </section>`;
+    $("#act-sub").textContent = `Activity uses its own ${n}-day window (ending ${fmtDate(TODAY)}), compared with the ${n} days before. Office filter applies.`;
+    $("#kpis-act").innerHTML = [
+      tile("Dials", "phone", "dials"),
+      tile("Contacts", "users", "contacts", `${(tot(cur, "dials") ? (tot(cur, "contacts") / tot(cur, "dials")) * 100 : 0).toFixed(1)}% contact rate`),
+      tile("Appts Set", "calendar", ["bset", "lset"], `${tot(cur, "bset")} buyers · ${tot(cur, "lset")} listings`),
+      tile("Appts Held", "calendar", ["bheld", "lheld"], `${tot(cur, "bheld")} buyers · ${tot(cur, "lheld")} listings`),
+      tile("Buyers Signed", "handshake", "bsigned"),
+      tile("Listings Taken", "home", "ltaken"),
+    ].join("");
+    $("#act-boards").innerHTML = [["dials", "Dials Made", "Dials made"], ["contacts", "Contacts Made", "Contacts made"]].map(([k, h, l]) => `
+      <section class="card"><div class="card__head"><div><h2>${h}</h2><p class="card__sub">Top 3 · last ${n} days</p></div></div>${podium(actTop(cur, k), l)}</section>`).join("");
+    const sorted = [...cur].sort((a, b) => b.dials - a.dials);
+    $("#perf-sub").textContent = `Last ${n} days, sorted by dials`;
+    $("#table-perf").innerHTML = `<table class="data-table"><thead><tr><th>Agent</th>${ACT_COLS.map(([, l]) => `<th class="num">${l}</th>`).join("")}</tr></thead><tbody>` +
+      sorted.map((r) => `<tr><td class="who">${avatar(r.name)}${esc(r.name)}</td>${ACT_COLS.map(([k]) => `<td class="num">${r[k].toLocaleString()}</td>`).join("")}</tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Team meeting screen: one page to project at the weekly meeting
+  // ---------------------------------------------------------------------------
+  function renderMeeting(v, k) {
+    $("#meet-sub").textContent = `${state.office === "all" ? "All offices" : state.office + " office"} · ${periodLabel()} · as of ${fmtDate(TODAY)}`;
+    $("#meet-kpis").innerHTML = pcCards(v, k).join("");
+    const rows = sortRows(agentRows(v), "tVol", "desc").slice(0, 10);
+    $("#meet-lb").innerHTML = `<table class="data-table meet-table"><thead><tr><th>#</th><th>Team member</th><th class="num">Pending units</th><th class="num">Pending volume</th><th class="num">Closed units</th><th class="num">Closed volume</th><th class="num">Total units</th><th class="num">Total volume</th></tr></thead><tbody>` +
+      rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="who">${avatar(r.name)}${esc(r.name)}</td>${lbCells(r, fmtMoney)}</tr>`).join("") +
+      `</tbody></table>`;
+    const act = activityRows(state.actDays);
+    $("#meet-boards").innerHTML = [["dials", "Dials Made", "Dials made"], ["contacts", "Contacts Made", "Contacts made"]].map(([key, h, l]) =>
+      `<section class="meet-board"><h2>${h} <small>Last ${state.actDays} days</small></h2>${podium(actTop(act, key), l)}</section>`).join("");
+  }
 
   // ---------------------------------------------------------------------------
   // Transactions + CSV export
@@ -568,20 +772,50 @@
     const v = view();
     const k = periodTotals(v);
     $("#dash-subtitle").textContent =
-      `${state.office === "all" ? "All offices" : state.office + " office"} · ${periodLabels[state.period]} · as of ${fmtDate(TODAY)}`;
+      `${state.office === "all" ? "All offices" : state.office + " office"} · ${periodLabel()} · as of ${fmtDate(TODAY)}`;
     renderCeoKpis(v, k);
     renderCountdown(v);
     renderPipeline(v);
     renderGciChart(v);
     renderSalesKpis(v, k);
     renderLeaderboard(v);
+    renderPodium(v);
+    renderQuarterly(v);
     renderTransactions(v);
+    renderActivity();
     renderLeadKpis(v, k);
     renderSourceChart(v);
     renderFinKpis(v, k);
+    renderMonthlySummary(v);
+    renderMeeting(v, k);
   }
 
-  $("#f-period").addEventListener("change", (e) => { state.period = e.target.value; render(); });
+  $("#f-period").addEventListener("change", (e) => {
+    state.period = e.target.value;
+    if (state.period === "custom" && !(state.from && state.to)) {
+      state.from = isoDay(new Date(YEAR, 0, 1));
+      state.to = isoDay(TODAY);
+    }
+    $("#f-from").value = state.from;
+    $("#f-to").value = state.to;
+    $("#f-dates").hidden = state.period !== "custom";
+    render();
+  });
+  $("#f-from").addEventListener("change", (e) => { if (e.target.value) { state.from = e.target.value; render(); } });
+  $("#f-to").addEventListener("change", (e) => { if (e.target.value) { state.to = e.target.value; render(); } });
+  $("#f-podium").addEventListener("change", (e) => { state.podium = e.target.value; renderPodium(view()); });
+  $("#f-saletype").addEventListener("change", (e) => { state.saleType = e.target.value; renderSourceChart(view()); });
+  document.querySelectorAll(".seg [data-days]").forEach((b) => b.addEventListener("click", () => {
+    state.actDays = Number(b.dataset.days);
+    document.querySelectorAll(".seg [data-days]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderActivity();
+    renderMeeting(view(), periodTotals(view()));
+  }));
+  $("#meet-full").addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if ($("#panel-meeting").requestFullscreen) $("#panel-meeting").requestFullscreen().catch(() => {});
+  });
+  document.addEventListener("fullscreenchange", () => { $("#meet-full").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; });
   $("#f-office").addEventListener("change", (e) => { state.office = e.target.value; render(); });
 
   // ---------------------------------------------------------------------------
